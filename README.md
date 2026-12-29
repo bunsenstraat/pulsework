@@ -26,6 +26,38 @@ Choose **New** for meter and length. **Edit pattern** shows the current bar. Cha
 
 Use **Record** to replace or overdub one pass. Each note snaps to the nearest grid point. Recording always gives at least one lead-in bar. Review the result, undo if necessary and **Save** before loading another pattern.
 
+## Feel and placement
+
+Open **Feel** above the staff. Choose **Compare** to hear a two-note exercise for four beats before and four beats after the change. With placement enabled the comparison keeps the subdivision fixed so you can focus on the delay. **Apply feel** changes the current exercise. **Save** keeps these settings with the pattern. Choose **Manual** and apply to restore your original swing values.
+
+### Three listening exercises
+
+Search the Library for “Feel”. Use wired audio. Check input compensation with a familiar on-beat exercise before training small offsets. Keep compensation fixed while practicing placement.
+
+1. **Swing at speed**. Start at 120 BPM. Listen to the second eighth, then try it with just the beat clicks. Raise the tempo every four loops. Notice how the short note gets more room relative to the beat at faster tempos.
+2. **Meet on the offbeat**. Start at 150 BPM, or slower if needed. Listen to two passes. On the first, play both hands together. On the second, hold the left hand steady, delay the right hand on each numbered beat, and reunite on every swung “and”. If you tend to rush, try exaggerating the separation at a slower tempo, then reduce it. Check the subdivisions separately. If they move earlier over the take, try keeping only the offbeat clicks audible.
+3. **Relaxed bossa**. Try 90 BPM. Keep the left hand steady. Alternate between playing the right-hand figure on the straight grid and placing the whole figure 25 ms behind. Keep the spaces between notes unchanged. Try 15 ms next. This is a coordination exercise, not a prescription for Brazilian or Latin styles.
+
+Use **Record take** to review each attempt. In Replay, listen once to the played hands alone, then add the click and target. A steady delay sounds different from gradually slowing down.
+
+### How the targets work
+
+The adaptive swing percentage is the offbeat location within a beat. Pulsework interpolates between these example settings.
+
+| BPM | 90 | 120 | 150 | 180 | 210 | 240 | 270 | 300 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Grid | 72% | 69% | 67% | 65% | 63% | 60% | 55% | 50% |
+
+Auto tempo recalculates both the grid and auto delay. Even subdivisions follow the swing grid. Odd divisions retain their spacing. A beat means one denominator unit. The model is designed around quarter-note beats in 4/4. **Match click swing** controls the click subdivision independently of note placement. Uncheck it to keep your custom metronome swing. The metronome never follows the hand delay.
+
+**Auto delay** uses 7.5% of the current beat, capped at 45 ms. Manual delay is adjustable from 5 to 85 ms. Beat-only delay is limited to half the distance to the next grid slot on dense beats. **Alternate loops** turns Loop on and starts with an unshifted pass. Editor recording uses the delayed setting for its single pass.
+
+In placement practice, grading uses a separate tolerance (default ±12 ms) around the intended onset for each note. A +30 ms target played 20 ms after the grid is 10 ms early relative to the goal. The report compares actual and intended averages for the selected hand or hands. Timing spread is the standard deviation of matched timing errors. With at least eight hits in a group, the app compares the first four and last four of the latest twelve errors and flags a change of at least the tolerance or 8 ms, whichever is larger. Check for drift separately from the average.
+
+### Research behind the exercises
+
+[Friberg and Sundström (2002)](https://afrigal.online/wp-content/uploads/2021/05/Friberg-Sundstrom-2002-swing-musperc-final.pdf) observed that drummers’ eighth-note ratios vary with tempo. [Nelias and colleagues (2022)](https://www.nature.com/articles/s42005-022-00995-z) studied soloists delaying beat notes while coordinating the offbeats with the rhythm section. The authors distinguish this subtle effect from a more pronounced laid-back feel. [Research on performed samba](https://www.tandfonline.com/doi/full/10.1080/09298215.2020.1767655) illustrates how placement can vary by subdivision and style. Pulsework’s curves, tolerances and exercises are practice choices. Real performances vary by musician, ensemble and repertoire.
+
 ## Replay your performance
 
 Check **Record take** above the score before pressing Start. Play the exercise, press Stop, then open **Replay**. Editor recordings also create a replay automatically. Each take preserves the input timing after latency compensation, MIDI pitch, key velocity and duration. F and J use two fixed pitches. Playback synthesizes the notes locally without using a microphone. It does not capture your piano’s sound or sustain pedal.

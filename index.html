@@ -235,7 +235,10 @@
     #takeList {min-width:0;flex:1}
     .recLight {font-size:12px;font-weight:700;color:#ca3151}
     #takeControls button {height:32px;font-size:13px}
-    #autoTempo {font-size:13px; height:32px; padding:0 10px}
+    .feelExample {background:#f6f5fc;border-radius:12px;padding:12px 14px;font-size:13px}
+    .presetFeel {padding:0 10px;font-size:13px;height:34px}
+    #feelButton:disabled {opacity:1;cursor:default}
+    #feelButton, #autoTempo {font-size:13px; height:32px; padding:0 10px}
     #autoTempo:disabled {opacity:1;cursor:default}
     #autoTempo svg {width:16px}
     .repeatLead {display:flex; align-items:center; gap:5px; cursor:pointer; white-space:nowrap}
@@ -927,7 +930,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         $("modal").showModal();
       }
       function closeDialog() {
-        closeReplay();
+        stopDemo();closeReplay();
         $("modal").close();
       }
       const presets = [];
@@ -959,6 +962,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       preset("Bossa clave", "Bossa", "10 01 00 10 00 10 01 00");
       preset("Samba pulse", "Latin", "1011 1011 1011 1011", "1001 1001 1001 1001");
       preset("Six against four", "Latin", "101 010 101 010", "100 100 100 100");
+      preset("Feel 1 · Swing at speed","Jazz","11 11 11 11","",67);
+      presets.at(-1).feel=cleanFeel({grid:"auto"});
+      preset("Feel 2 · Meet on the offbeat","Jazz","11 11 11 11","11 11 11 11",67);
+      presets.at(-1).feel=cleanFeel({grid:"auto",placement:"beat",scale:true,hand:"r",alternate:true});
+      preset("Feel 3 · Relaxed bossa","Bossa","10 01 00 10 00 10 01 00","1001 1000 1001 1000 1001 1000 1001 1000");
+      presets.at(-1).feel=cleanFeel({grid:"straight",placement:"phrase",ms:25,hand:"r",alternate:true});
       let data = {
         p: copy(presets[0]),
         lib: [],
@@ -1053,8 +1062,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         midiStatus();
         if (page) return page === 1 ? library() : progress();
         $("main").innerHTML =
-          `<div class="row space title wrap"><div><div class="row"><h1>${esc(P.name)}</h1>${btn("chevron-down", "", "nav(1)", "tiny ghost", "Choose pattern")}</div><div class="row muted" style="margin-top:5px"><span class="tag">${esc(P.style)}</span>${P.b}/${P.d} · ${bars()} bar${bars() > 1 ? "s" : ""} · ${P.hands === "rl" ? "Both hands" : hand(P.hands) + " hand"}${P.swing !== 50 ? " · Swing " + P.swing + "%" : ""}</div></div><div class="row">${btn(edit ? "check" : "pencil", edit ? "Done" : "Edit pattern", "toggleEdit()", edit ? "on" : "")}${btn("bookmark", "Save", "savePattern()")}${btn("plus", "New", "newPattern()", "primary")}</div></div>
-<section class="card"><div class="row space wrap scorebar"><div class="row wrap"><div class="pill" id="state"></div><div class="row" id="takeControls"></div></div><div class="row wrap"><button id="autoTempo" onclick="tempoSetup()"></button><div id="pager" class="row"></div></div></div><div class="score" id="score"></div><div class="edit pad" id="editor" ${edit ? "" : "hidden"}></div><div class="transport row">
+          `<div class="row space title wrap"><div><div class="row"><h1>${esc(P.name)}</h1>${btn("chevron-down", "", "nav(1)", "tiny ghost", "Choose pattern")}</div><div class="row muted" style="margin-top:5px"><span class="tag">${esc(P.style)}</span>${P.b}/${P.d} · ${bars()} bar${bars() > 1 ? "s" : ""} · ${P.hands === "rl" ? "Both hands" : hand(P.hands) + " hand"}${P.swing !== 50 && (!P.feel || P.feel.grid==="manual") ? " · Swing " + P.swing + "%" : ""}</div></div><div class="row">${btn(edit ? "check" : "pencil", edit ? "Done" : "Edit pattern", "toggleEdit()", edit ? "on" : "")}${btn("bookmark", "Save", "savePattern()")}${btn("plus", "New", "newPattern()", "primary")}</div></div>
+<section class="card"><div class="row space wrap scorebar"><div class="row wrap"><div class="pill" id="state"></div><div class="row" id="takeControls"></div></div><div class="row wrap"><button aria-label="Feel" id="feelButton" onclick="feelSetup()"></button><button id="autoTempo" onclick="tempoSetup()"></button><div id="pager" class="row"></div></div></div><div class="score" id="score"></div><div class="edit pad" id="editor" ${edit ? "" : "hidden"}></div><div class="transport row">
 ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<button id="play"')}${btn("headphones", "Listen", "start('listen')").replace("<button", '<button id="listen"')}<span class="divider"></span>
 <div class="row"><div class="group">${btn("minus", "", "tempo((run?.bpm ?? D.bpm)-1)", "", "Slower")}<input type="number" aria-label="Tempo" id="bpm" value="${D.bpm}" onchange="tempo(this.value)">${btn("plus", "", "tempo((run?.bpm ?? D.bpm)+1)", "", "Faster")}</div><small>BPM</small></div><input class="grow tempo" aria-label="Tempo slider" type="range" min="20" max="320" id="speed" value="${D.bpm}" oninput="tempo(this.value)"><span class="divider"></span><div class="row"><label>Lead-in</label>${sel(
             arr(17, (i) => [i, i === 0 ? "None" : i + " bar" + (i === 1 ? "" : "s")]),
@@ -1070,7 +1079,175 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         feedback();
         statusView();
       }
+      // A practice curve for the accompaniment. Percent is the position of the offbeat.
+      // It is a tunable teaching model, not a transcription of one player's timing.
+      const swingCurve = [[20,73],[90,72],[120,69],[150,67],[180,65],[210,63],[240,60],[270,55],[300,50],[320,50]];
+      function suggestedSwing(bpm) {
+        const i = Math.max(1,swingCurve.findIndex(p=>p[0]>=bpm));
+        const [x,y]=swingCurve[i-1], [xx,yy]=swingCurve[i];
+        return Math.round((y+(yy-y)*(bpm-x)/(xx-x))*10)/10;
+      }
+      function cleanFeel(f={}) {
+        return {
+          grid:["auto","straight"].includes(f?.grid)?f.grid:"manual",
+          placement:["beat","phrase"].includes(f?.placement)?f.placement:"none",
+          hand:["r","l"].includes(f?.hand)?f.hand:"both",
+          ms:num(f?.ms??25,5,85), scale:!!f?.scale, alternate:!!f?.alternate,
+          link:f?.link!==false, tolerance:num(f?.tolerance??12,3,40)
+        };
+      }
+      const placing=f=>f.placement!=="none", activeFeel=f=>placing(f)||f.grid!=="manual";
+      const gridSwing=(f,bpm)=>f.grid==="auto"?suggestedSwing(bpm):f.grid==="straight"?50:P.swing;
+      const linked=f=>f.grid!=="manual" && f.link;
+      const clickSwing=(f,bpm)=>linked(f)?gridSwing(f,bpm):D.ms;
+      const selectedHand=(f,h)=>P.hands!=="rl"||f.hand==="both"||f.hand===h;
+      const handTag=f=>P.hands==="rl"&&f.hand!=="both"?f.hand.toUpperCase()+"H":"";
+      function delayMs(f,bpm){
+        if(!placing(f))return 0;
+        return f.scale ? Math.min(45,Math.round(4500/bpm)) : f.ms;
+      }
+      const neutralPass=(f,pass)=>placing(f)&&f.alternate&&pass%2===0;
+      function feelName(f,bpm,pass=0) {
+        let grid=f.grid==="auto"?"Adaptive "+suggestedSwing(bpm)+"%":f.grid==="straight"?"Straight":"Manual";
+        if (!placing(f))return grid;
+        const aim=neutralPass(f,pass)?"On grid":(handTag(f)+" "+(f.placement==="beat"?"beats":"phrase")+" +"+delayMs(f,bpm)+" ms").trim();
+        return grid+" · "+aim;
+      }
+      function onset(R,b,h,j,n) {
+        const f=R.feel, section=sectionAt(R,"beat",b), swing=gridSwing(f,section.bpm);
+        const base=timeAt(R,b+warp(j,n,swing));
+        const delayed=placing(f)&&selectedHand(f,h)&&!neutralPass(f,Math.floor(b/R.cycle))&&(f.placement==="phrase"||j===0);
+        let shift=delayed?delayMs(f,section.bpm):0;
+        // A delayed beat must stay before its following subdivision.
+        if (shift && f.placement==="beat" && n>1)
+          shift=Math.min(shift,Math.floor(500*section.q*warp(1,n,swing)));
+        return {b,h,j,shift,time:base+shift/1000};
+      }
+      function syncFeel(){
+        if(!$("feelButton"))return;
+        const f=run?.feel||cleanFeel(P.feel), bpm=run?.bpm||D.bpm;
+        const pass=run?Math.floor(Math.max(0,run.b)/run.cycle)+(run.b%run.cycle>=P.r.length?1:0):0;
+        const button=$("feelButton");
+        button.disabled=!!run;
+        button.className=activeFeel(f)?"on":"ghost";
+        button.innerHTML=I("audio-lines")+(activeFeel(f)?feelName(f,bpm,!run&&f.alternate?1:pass)+(f.alternate&&placing(f)&&!run?" ⇄":""):"Feel");
+        button.title="Feel · suggested jazz swing "+suggestedSwing(bpm)+"% at "+bpm+" BPM";
+        if($("patternSwing"))$("patternSwing").value=gridSwing(f,bpm);
+        if($("swing")){
+          const slider=$("swing").previousElementSibling;
+          slider.disabled=linked(f);
+          slider.value=clickSwing(f,bpm);
+          $("swing").textContent=clickSwing(f,bpm)+"%";
+          slider.title=linked(f)?"Controlled by Feel":"Click swing";
+        }
+      }
+      let draftFeel, demoBus, demoTimer;
+      function stopDemo(){
+        clearTimeout(demoTimer);
+        demoBus?.disconnect();demoBus=null;
+        if($("demoButton"))$("demoButton").innerHTML=I("headphones")+" Compare";
+      }
+      function feelSetup(preset) {
+        stopDemo();
+        if(!preset)draftFeel=cleanFeel(P.feel);
+        else draftFeel=cleanFeel({
+          manual:{},
+          adaptive:{grid:"auto"},
+          jazz:{grid:"auto",placement:"beat",scale:true,hand:"r"},
+          relaxed:{grid:"straight",placement:"phrase",ms:25,hand:"r"}
+        }[preset]);
+        const f=draftFeel;
+        const field=(title,opts,k)=>`<label>${title}${sel(opts,f[k],"draftFeel."+k+"=this.value;feelPreview()",k)}</label>`;
+        const check=(title,k)=>`<label class="repeatLead" style="display:flex;flex:auto"><input style="width:16px" type="checkbox" id="f-${k}" ${f[k]?"checked":""} onchange="draftFeel.${k}=this.checked;feelPreview()">${title}</label>`;
+        dialog("Feel & placement",`
+          <div class="row wrap" style="gap:5px">${map([["manual","Manual"],["adaptive","Adaptive swing"],["jazz","Jazz solo"],["relaxed","Laid-back straight"]],([k,t])=>btn("",t,"feelSetup('"+k+"')","presetFeel"))}</div>
+          <div id="feelPlot"></div>
+          <div class="row wrap">${field("Subdivision", [["manual","As written · "+P.swing+"%"],["auto","Adaptive swing"],["straight","Straight · 50%"]],"grid")}
+          ${field("Play behind", [["none","Off"],["beat","Beat notes only"],["phrase","Entire phrase"]],"placement")}
+          ${P.hands==="rl"?field("Apply delay to",[["r","Right hand"],["l","Left hand"],["both","Both hands"]],"hand"):""}</div>
+          <div id="placeOptions" class="stack" style="margin:0;gap:12px">
+            <div class="row wrap">
+              <label>Delay (ms)<input id="delayAmt" type="number" min="5" max="85" value="${f.ms}" onchange="draftFeel.ms=this.value=num(this.value,5,85);feelPreview()"></label>
+              <label>Target ± ms<input id="feelTol" type="number" min="3" max="40" value="${f.tolerance}" onchange="draftFeel.tolerance=this.value=num(this.value,3,40);feelPreview()"></label>
+              ${check("Auto delay","scale")}
+            </div>
+            ${check("Alternate loops · on grid, then behind","alternate")}
+          </div>
+          ${check("Match click swing to this grid","link")}
+          <p id="feelHint" class="sub"></p>
+          <div class="row wrap">${btn("headphones","Compare","compareFeel()","grow").replace("<button",'<button id="demoButton"')}${btn("check","Apply feel","applyFeel()","primary grow")}</div>
+          <small>Compare plays four beats on the grid, then four with your settings. The click stays steady. Settings travel with saved patterns. <a href="https://github.com/bunsenstraat/pulsework#feel-and-placement" target="_blank" rel="noopener">Practice guide &amp; research</a></small>`);
+        feelPreview();
+      }
+      function feelPreview(){
+        stopDemo();
+        const f=draftFeel, bpm=D.bpm, s=gridSwing(f,bpm), shift=delayMs(f,bpm), delay=shift*bpm/60000;
+        const choice = !activeFeel(f)?0:f.grid==="auto"?(f.placement==="beat"?2:placing(f)?-1:1):f.grid==="straight"&&f.placement==="phrase"?3:-1;
+        document.querySelectorAll(".presetFeel").forEach((el,i)=>el.classList.toggle("on",i===choice));
+        $("placeOptions").hidden=!placing(f);
+        $("delayAmt").disabled=f.scale;
+        $("delayAmt").value=f.scale?shift:f.ms;
+        $("f-link").parentElement.hidden=f.grid==="manual";
+        if($("hand"))$("hand").disabled=!placing(f);
+        const positions=[0,s/100,1,1+s/100];
+        const ticks=(arr,y,c)=>map(arr,x=>`<rect x="${90+210*x}" y="${y}" width="5" height="17" rx="2.5" fill="${c}"/>`);
+        $("feelPlot").innerHTML=`<div class="feelExample"><div class="row space wrap"><b>${bpm} BPM · ${s}% grid</b><small>Jazz suggestion · ${suggestedSwing(bpm)}%</small></div>
+        <svg viewBox="0 0 530 72" style="width:100%;display:block"><g fill="#635e7b" font-size="14" font-weight="600"><text x="0" y="24">Grid</text><text x="0" y="58">Target</text></g>
+        ${map([16,50],y=>`<path d="M90 ${y}H514" stroke="#d3cfe8"/>`)}
+        ${ticks(positions,8,"#948fae")}${ticks(positions.map((x,i)=>x+(i%2&&f.placement==="beat"?0:delay)),42,"#6545df")}</svg>
+        <div class="sub">${f.grid==="auto"?"120 → 69%　·　180 → 65%　·　240 → 60%　·　300 → 50%":"Eighth-note example · "+(placing(f)?"+"+shift+" ms behind":"no delay")}</div></div>`;
+        $("feelHint").textContent=(f.placement==="beat"?"Let each beat land "+shift+" ms behind. Meet the offbeats exactly. Dense grids may shorten the delay.":f.placement==="phrase"?"Keep the spacing intact. Place every note "+shift+" ms behind without slowing down.":"Adaptive swing moves even subdivisions toward straight as tempo rises. Odd divisions stay even.")+
+          (placing(f)?" Scoring uses ±"+f.tolerance+" ms around each target.":"")+
+          (placing(f)&&f.tolerance>=shift?" Reduce tolerance to distinguish the delay.":"")+
+          (P.d!==4?" Each BPM unit is one 1/"+P.d+" note.":"");
+      }
+      async function compareFeel(){
+        if(demoBus)return stopDemo();
+        ctx??=new AudioContext({latencyHint:"interactive"});
+        const bus=demoBus=ctx.createGain();
+        await ctx.resume();
+        if(bus!==demoBus||!$("modal").open)return;
+        bus.connect(ctx.destination);
+        const f=draftFeel, q=60/D.bpm, t=ctx.currentTime+.1, shift=delayMs(f,D.bpm)/1000;
+        for(let i=0;i<8;i++){
+          const changed=i>=4, start=t+i*q, off=(changed||placing(f)?gridSwing(f,D.bpm):f.grid==="manual"?P.swing:50)/100;
+          tone(start,i%4?1200:1800,.18,.04,"sine",bus);
+          tone(start+(changed?shift:0),392,.23,.135,"triangle",bus);
+          tone(start+q*off+(changed&&f.placement==="phrase"?shift:0),523,.21,.115,"triangle",bus);
+        }
+        $("demoButton").innerHTML=I("square")+" Stop comparison";
+        demoTimer=setTimeout(stopDemo,(8*q+.28)*1000);
+      }
+      function applyFeel(){
+        const f=cleanFeel(draftFeel);
+        if(activeFeel(f))P.feel=f;else delete P.feel;
+        if(placing(f)&&f.alternate)D.loop=true;
+        closeDialog();last=null;save();render();
+      }
+      function placementStats(R,h,e,a){
+        if(!placing(R.feel)||!selectedHand(R.feel,h))return;
+        const group=a.shift?"behind":neutralPass(R.feel,Math.floor(a.b/R.cycle))?"neutral":"anchor";
+        const s=R.placement[group]??={n:0,sum:0,expected:0,squares:0};
+        s.n++;s.sum+=e;s.expected+=a.shift;s.squares+=e*e;
+        // A rolling comparison separates a fixed offset from a tendency to rush.
+        (s.recent??=[]).push(e);
+        if(s.recent.length>12)s.recent.shift();
+      }
+      function feelReport(R){
+        if(!R?.feel || !activeFeel(R.feel))return "";
+        const f=R.feel;
+        const signed=v=>(Math.round(v)>0?"+":"")+Math.round(v);
+        return `<div class="feelExample section"><b>${feelName(f,R.startBpm||R.bpm,1)}${R.endBpm>(R.startBpm||R.bpm)?" at start":""}${placing(f)&&f.alternate?" · alternating":""}</b>
+          ${map(["behind","anchor","neutral"],k=>{
+            const s=R.placement?.[k];if(!s)return "";
+            const mean=s.sum/s.n, sd=Math.sqrt(Math.max(0,s.squares/s.n-mean*mean));
+            const tail=s.recent||[], drift=tail.length<8?0:(tail.slice(-4).reduce((a,b)=>a+b,0)-tail.slice(0,4).reduce((a,b)=>a+b,0))/4;
+            const trend=Math.abs(drift)>=Math.max(8,R.tol)?` · Moving ${Math.abs(Math.round(drift))} ms ${drift<0?"earlier":"later"}`:"";
+            return `<div class="row space wrap" style="margin-top:7px"><span>${k==="behind"?"Delayed notes":k==="anchor"?"Subdivisions":"Grid passes"} · ${s.n}</span><b>${signed((s.expected+s.sum)/s.n)} ms / aim ${signed(s.expected/s.n)} ms</b></div><small>${s.n>1?"Timing spread "+Math.round(sd)+" ms · ":""}${Math.abs(mean)<=R.tol?"Centered on average":mean<0?"Rushing by "+Math.round(-mean)+" ms":"Dragging by "+Math.round(mean)+" ms"}${trend}</small>`;
+          })}</div>`;
+      }
       function tempoLabel() {
+        syncFeel();
         const {enabled, step, every, cap} = D.ramp;
         const active = enabled && D.loop && run?.mode !== "record";
         const el = $("autoTempo");
@@ -1330,7 +1507,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
                 0,
                 "if(+this.value){for(let h of hands())for(let i=bar*P.b;i<(bar+1)*P.b;i++)P[h][i]=fit(P[h][i],+this.value);changed()}",
               ) +
-              `<label>Pattern swing <input type="number" min="50" max="80" style="width:54px" value="${P.swing}" onchange="P.swing=num(this.value,50,80);changed()"> %</label><span class="grow"></span>` +
+              `<label>Pattern swing <input id="patternSwing" ${P.feel && P.feel.grid!=="manual"?'disabled title="Controlled by Feel"':""} type="number" min="50" max="80" style="width:54px" value="${gridSwing(cleanFeel(P.feel),D.bpm)}" onchange="P.swing=num(this.value,50,80);changed()"> %</label><span class="grow"></span>` +
               btn("copy", "Duplicate bar", "duplicate()") +
               btn("plus", "Bar", "bar=bars();resizeBars(bar+1)") +
               btn("trash-2", "", "removeBar()", "tiny", "Remove bar"),
@@ -1456,6 +1633,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
               ),
             "space wrap",
           );
+        syncFeel();
       }
       function fillClick(k) {
         D.metro = D.metro.map((s, i) =>
@@ -1658,7 +1836,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           for (const h of hands()) {
             const s = P[h][index];
             for (let i=0;i<s.length;i++) if (+s[i]) {
-              const t = timeAt(R,b+warp(i,s.length,P.swing))-R.t;
+              const t = onset(R,b,h,i,s.length).time-R.t;
               if (t<end-.001) take.guide.push({t,h});
             }
           }
@@ -1816,7 +1994,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
       }
       function rateReplay(rate) {review.speed=rate;seekReplay(review.pos)}
       function closeReplay(){pauseReplay();review=null}
-      $("modal").addEventListener("close",()=>{if(!$("modal").open)closeReplay()});
+      $("modal").addEventListener("close",()=>{if(!$("modal").open){stopDemo();closeReplay()}});
       loadTakes();
       function recordSetup() {
         dialog(
@@ -1853,7 +2031,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         ) {
           let s = P[h][b];
           for (let j = 0; j < s.length; j++) {
-            let d = Math.abs(b + warp(j, s.length, P.swing) - pos);
+            let d = Math.abs(onset(R,b,h,j,s.length).time - time)/R.q;
             if (d < best) {
               best = d;
               B = b;
@@ -1911,6 +2089,10 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           placed: -1,
           done: 0,
         };
+        run.feel=cleanFeel(P.feel);
+        if(mode==="record")run.feel.alternate=false;
+        run.tol=placing(run.feel)?run.feel.tolerance:D.tol;
+        run.placement={};
         planTempo(run);
         bar = 0;
         score();
@@ -1949,7 +2131,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           const counting = b < 0 || b % R.cycle >= N;
           let s = counting ? "2" : D.metro[clickIndex(R, b)];
           for (let i = 0; i < s.length; i++) {
-            let a = b + warp(i, s.length, D.ms),
+            let a = b + warp(i, s.length, clickSwing(R.feel,sectionAt(R,"beat",b).bpm)),
               key = b + "-" + i + "-" + s.length;
             if (a > horizon || a < pos - 0.035 || R.scheduled.has(key)) continue;
             R.scheduled.add(key);
@@ -1978,7 +2160,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           for (let h of hands()) {
             let s = P[h][b % R.cycle];
             for (let j = 0; j < s.length; j++)
-              if (+s[j]) R.targets.push({ h, b, j, time: timeAt(R,b + warp(j, s.length, P.swing)) });
+              if (+s[j]) R.targets.push(onset(R,b,h,j,s.length));
           }
         }
         let heard = clock();
@@ -2013,7 +2195,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         if (!a && (time < R.t || beatAt(R,time) % R.cycle >= P.r.length)) return;
         if (!a) return record(h, "extra");
         let err = Math.round((time - a.time) * 1000);
-        record(h, Math.abs(err) <= D.tol ? "ok" : err < 0 ? "early" : "late", err, a);
+        record(h, Math.abs(err) <= R.tol ? "ok" : err < 0 ? "early" : "late", err, a);
       }
       function record(h, key, e, a) {
         let R = run;
@@ -2030,6 +2212,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           }
         }
         if (e != null) {
+          placementStats(R,h,e,a);
           R.marks.push({ e, h });
           if (R.marks.length > 22) R.marks.shift();
         }
@@ -2039,6 +2222,10 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           " · " +
           { ok: "On time", early: "Early", late: "Late", miss: "Missed", extra: "Extra note" }[key] +
           (e == null ? "" : " (" + (e > 0 ? "+" : "") + e + " ms)");
+        if(e!=null && placing(R.feel)) {
+          const raw=e+a.shift;
+          R.last=hand(h)+" · "+(raw>0?"+":"")+raw+" ms from grid · aim +"+a.shift+" ms";
+        }
         feedback();
       }
       const timingColors = {early:"#2464cd",ok:"#078365",late:"#c45a08",miss:"#cf325d",extra:"#cf325d"};
@@ -2064,6 +2251,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             tempoLabel();
           }
           if (!counting) R.endBpm = bpm;
+          if (index===0 || index===N) syncFeel();
           const count = b < 0 ? R.leadBeats + b : index - N;
           if (counting) {
             $("cursor").setAttribute("opacity", 0);
@@ -2094,7 +2282,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           let { x, w } = layout[index - bar * P.b],
             f = pos - b,
             cur = $("cursor"),
-            sw = hands().some((h) => P[h][index].length % 2 === 0) ? P.swing / 100 : 0.5,
+            sw = hands().some((h) => P[h][index].length % 2 === 0) ? gridSwing(R.feel,R.bpm) / 100 : 0.5,
             X = x + 13 + w * (f < sw ? (0.5 * f) / sw : 0.5 + (0.5 * (f - sw)) / (1 - sw));
           cur.setAttribute("opacity", 1);
           cur.setAttribute("transform", "translate(" + X + " 0)");
@@ -2105,7 +2293,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           let i = clickIndex(R, b),
             s = D.metro[i],
             j = 0;
-          while (j + 1 < s.length && warp(j + 1, s.length, D.ms) <= f) j++;
+          while (j + 1 < s.length && warp(j + 1, s.length, clickSwing(R.feel,R.bpm)) <= f) j++;
           if (R.lit !== $("c" + i + "-" + j)) {
             R.lit?.classList.remove("lit");
             R.lit = $("c" + i + "-" + j);
@@ -2151,7 +2339,9 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             all: R.all,
             l: R.l,
             r: R.r,
-            tol: D.tol,
+            tol: R.tol,
+            feel: activeFeel(R.feel)?R.feel:undefined,
+            placement: placing(R.feel)?R.placement:undefined,
             marks: R.marks,
             last: R.last,
             lastKey: R.lastKey,
@@ -2167,21 +2357,22 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
       function feedback() {
         let R = run?.mode === "practice" ? run : last,
           s = R?.all || stats(),
-          tol = R?.tol || D.tol;
+          tol = R?.tol || (P.feel && placing(P.feel)?P.feel.tolerance:D.tol);
         $("feedback").innerHTML = `<div class="metrics">${map(
           [
             ["Accuracy", accuracy(s)],
-            ["Avg. offset", mean(s)],
+            [(R?.feel||P.feel)?.placement && (R?.feel||P.feel).placement!=="none"?"Avg. vs target":"Avg. offset", mean(s)],
             ["On time", s.ok + " / " + total(s)],
           ],
           ([k, v]) => "<div><small>" + k + "</small><strong>" + v + "</strong></div>",
         )}</div><div class="scale" style="background:linear-gradient(90deg,#dfebff ${50 - tol / 3}%,#d4f3e8 ${50 - tol / 3}% ${50 + tol / 3}%,#faeddf ${50 + tol / 3}%)">${map(R?.marks || [], ({ e, h }, i) => `<i class="mark" style="background:${timingColors[Math.abs(e)<=tol?"ok":e<0?"early":"late"]};left:calc(${50 + e / 3}% - 3px);top:${h === "r" ? 6 : 19}px;opacity:${1 - (R.marks.length - i - 1) * 0.037}"></i>`)}</div>${row('<small style="color:#2464cd">Early</small><small style="color:var(--t)">±' + tol + " ms</small><small style='color:#c45a08'>Late</small>", "space")}${row(`<span style="color:${timingColors[R?.lastKey] || "inherit"}">` + (R?.last || "Start playing to see your timing.") + "</span>" + (R ? btn("activity", "Details", "details()", "ghost link") : I("audio-lines")), "foot space")}`;
+        if (R?.feel && placing(R.feel)) $("feedback").insertAdjacentHTML("beforeend",feelReport(R));
       }
       function details(i) {
         let R = i == null ? (run?.mode === "practice" ? run : last) : D.history[i];
         dialog(
           "Take breakdown",
-          `<p>${esc(R.name || P.name)} · ${tempoRange(R)} BPM · ±${R.tol || D.tol} ms</p><div class="scroll"><table><tr><th></th><th>Left</th><th>Right</th><th>Total</th></tr>${map(["Accuracy", "On time", "Early", "Late", "Missed", "Extra", "Avg. offset", "Avg. absolute error"], (k, i) => `<tr><td style="color:${i===2?timingColors.early:i===3?timingColors.late:"inherit"}">` + k + "</td>" + map([R.l, R.r, R.all], (s) => "<td>" + [accuracy(s), s.ok, s.early, s.late, s.miss, s.extra, mean(s), played(s) ? Math.round(s.abs / played(s)) + " ms" : "—"][i] + "</td>") + "</tr>")}</table></div><p class="sub">Accuracy = on-time hits divided by all scored targets plus extra notes. Hits beyond ±150 ms are unmatched.</p>`,
+          `<p>${esc(R.name || P.name)} · ${tempoRange(R)} BPM · ±${R.tol || D.tol} ms</p>${feelReport(R)}<div class="scroll"><table><tr><th></th><th>Left</th><th>Right</th><th>Total</th></tr>${map(["Accuracy", "On time", "Early", "Late", "Missed", "Extra", "Avg. offset", "Avg. absolute error"], (k, i) => `<tr><td style="color:${i===2?timingColors.early:i===3?timingColors.late:"inherit"}">` + k + "</td>" + map([R.l, R.r, R.all], (s) => "<td>" + [accuracy(s), s.ok, s.early, s.late, s.miss, s.extra, mean(s), played(s) ? Math.round(s.abs / played(s)) + " ms" : "—"][i] + "</td>") + "</tr>")}</table></div><p class="sub">Accuracy = on-time hits divided by all scored targets plus extra notes. Hits beyond ±150 ms are unmatched.</p>`,
         );
       }
       window.onkeyup = e => noteUp(e.code,e.timeStamp);
@@ -2207,13 +2398,14 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         if (review) drawReplay();
       };
       document.onvisibilitychange = () => {
-        if (document.hidden) {stop();pauseReplay()}
+        if (document.hidden) {stop();pauseReplay();stopDemo()}
       };
       function loadPattern(p) {
         stop();
         undoTake = null;
         let old = P.b;
         P = D.p = copy(p);
+        if(P.feel?.alternate && placing(P.feel))D.loop=true;
         if (old !== P.b) D.metro = arr(P.b, (i) => (i ? "10" : "20"));
         bar = 0;
         last = null;
@@ -2303,7 +2495,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             '</h2><div class="list">' +
             (map(a, (p, i) =>
               (p.name + " " + p.style).toLowerCase().includes(q.toLowerCase())
-                ? `<article tabindex="0" onkeydown="if(event.key==='Enter')this.click()" onclick="loadPattern(${k ? "presets" : "D.lib"}[${i}])" class="pad card">${row('<span class="tag">' + esc(p.style) + "</span>" + (k ? I("chevron-right") : btn("trash-2", "", "event.stopPropagation();removePattern(" + i + ")", "tiny ghost", "Delete pattern")), "space")}<h2 style="margin:12px 0;overflow-wrap:anywhere">${esc(p.name)}</h2><div class="sub">${p.b}/${p.d} · ${p.r.length / p.b} bar(s) · ${p.hands === "rl" ? "Both hands" : hand(p.hands)} · ${p.swing === 50 ? "Straight" : p.swing + "% swing"}</div>${map([...p.hands], (h) => '<div class="row" style="gap:4px;margin-top:10px">' + map(p[h].slice(0, 8), (s) => '<div class="row grow" style="gap:1px">' + map([...s], (v) => '<i style="flex:1;background:' + (+v ? color(h) : "#eeeef6") + ';height:11px;border-radius:2px"></i>') + "</div>") + "</div>")}</article>`
+                ? `<article tabindex="0" onkeydown="if(event.key==='Enter')this.click()" onclick="loadPattern(${k ? "presets" : "D.lib"}[${i}])" class="pad card">${row('<span class="tag">' + esc(p.style) + "</span>" + (k ? I("chevron-right") : btn("trash-2", "", "event.stopPropagation();removePattern(" + i + ")", "tiny ghost", "Delete pattern")), "space")}<h2 style="margin:12px 0;overflow-wrap:anywhere">${esc(p.name)}</h2><div class="sub">${p.b}/${p.d} · ${p.r.length / p.b} bar(s) · ${p.hands === "rl" ? "Both hands" : hand(p.hands)} · ${p.feel?.grid==="auto"?"Adaptive swing":p.feel?.grid==="straight"||p.swing===50?"Straight":p.swing+"% swing"}</div>${map([...p.hands], (h) => '<div class="row" style="gap:4px;margin-top:10px">' + map(p[h].slice(0, 8), (s) => '<div class="row grow" style="gap:1px">' + map([...s], (v) => '<i style="flex:1;background:' + (+v ? color(h) : "#eeeef6") + ';height:11px;border-radius:2px"></i>') + "</div>") + "</div>")}</article>`
                 : "",
             ) ||
               '<p class="muted">' +
@@ -2330,7 +2522,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
       $("file").onchange = async (e) => {
         try {
           let a = JSON.parse(await e.target.files[0].text());
-          let added = a.map(({ name, style, r, l, b, d, swing, hands }) => {
+          let added = a.map(({ name, style, r, l, b, d, swing, hands, feel }) => {
             if (
               typeof name !== "string" ||
               typeof style !== "string" ||
@@ -2350,7 +2542,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
               ![...r, ...l].every((s) => typeof s === "string" && /^[01]{1,32}$/.test(s))
             )
               throw Error();
-            return { name, style, r, l, b, d, swing, hands, id: crypto.randomUUID() };
+            return { name, style, r, l, b, d, swing, hands, feel:feel?cleanFeel(feel):undefined, id: crypto.randomUUID() };
           });
           D.lib = added.concat(D.lib);
           save();
