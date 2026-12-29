@@ -225,8 +225,13 @@
     .transport {
       border-top: 1px solid var(--b);
       padding: 17px 24px;
-      gap: 20px;
+      gap: 15px;
+      flex-wrap: wrap;
     }
+    .transport .tempo {flex-basis: 80px; width: auto}
+    .repeatLead {display:flex; align-items:center; gap:5px; cursor:pointer; white-space:nowrap}
+    .repeatLead input {margin:0; width:15px; height:15px}
+    .repeatLead:has(:disabled) {opacity:.55;cursor:default}
     .transport button,
     .transport select {
       height: 42px;
@@ -331,6 +336,15 @@
       border-radius: 4px;
       background: #c1c1d0;
     }
+    #palette {gap:3px; margin-bottom:6px}
+    #palette button {font-size:13px; padding:0 10px; height:30px}
+    #palette button.on {background:var(--l); color:var(--v)}
+    .step .s3 {background:#f8f6ff; border:1px dashed #c3b9ec}
+    .step .s4 {background:#f0ecff; border-color:#ded6f7}
+    .step .s5 {background:#342374; border-color:#342374}
+    .step .s3 i, .step .s4 i {width:4px;background:#a28bda}
+    .step .s4 i {background:#8160db}
+    .step .s5 i {width:6px;background:#ffdb83}
     .step .s1 {
       background: #e5deff;
       border-color: #d6ccff;
@@ -342,12 +356,12 @@
     .s1 i,
     .s2 i {
       width: 4px !important;
-      height: 14px !important;
+
       background: var(--v) !important;
     }
     .s2 i {
       background: white !important;
-      height: 20px !important;
+
     }
     .step button:hover,
     .step .lit {
@@ -941,6 +955,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         history: [],
         bpm: 92,
         lead: 1,
+        repeatLead: false,
         loop: true,
         split: 60,
         offset: 0,
@@ -1032,8 +1047,9 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
 <div class="row"><div class="group">${btn("minus", "", "tempo(D.bpm-1)", "", "Slower")}<input type="number" aria-label="Tempo" id="bpm" value="${D.bpm}" onchange="tempo(this.value)">${btn("plus", "", "tempo(D.bpm+1)", "", "Faster")}</div><small>BPM</small></div><input class="grow tempo" aria-label="Tempo slider" type="range" min="20" max="320" id="speed" value="${D.bpm}" oninput="tempo(this.value)"><span class="divider"></span><div class="row"><label>Lead-in</label>${sel(
             arr(17, (i) => [i, i === 0 ? "None" : i + " bar" + (i === 1 ? "" : "s")]),
             D.lead,
-            "D.lead=+this.value;save()",
-          )}</div>${btn("repeat", "Loop", "setLoop();this.classList.toggle('on',D.loop);save()", D.loop ? "on" : "")}</div></section>
+            "D.lead=+this.value;save();leadControls()",
+            "leadLength",
+          )}</div>${btn("repeat", "Loop", "setLoop();this.classList.toggle('on',D.loop);save()", D.loop ? "on" : "")}<label class="repeatLead" title="Play the selected lead-in before each loop"><input type="checkbox" id="repeatLead" ${D.repeatLead ? "checked" : ""} onchange="D.repeatLead=this.checked;save()">Repeat lead-in</label></div></section>
 <div class="below"><section class="card pad" id="metro"></section><section class="card pad"><div class="row space"><h2 class="row">${I("activity")} Timing feedback</h2>${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div><div id="feedback"></div></section></div>
 <div class="row space wrap muted sub"><div class="row wrap"><kbd>Space</kbd> Start / stop <kbd>F</kbd> Left hand <kbd>J</kbd> Right hand</div>${btn("circle-help", "How to practice", "help()", "ghost link")}</div>`;
         score();
@@ -1042,11 +1058,17 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         feedback();
         statusView();
       }
+      function leadControls() {
+        $("leadLength").disabled = !!run;
+        $("repeatLead").disabled = !!run || !D.lead || !D.loop;
+      }
       function setLoop() {
         D.loop = !D.loop;
+        leadControls();
         if (run && run.mode !== "record") {
-          let N = P.r.length;
-          run.limit = D.loop ? Infinity : (1 + Math.floor(Math.max(0, run.b) / N)) * N;
+          const b = Math.max(0, Math.floor((clock() - run.t) / run.q));
+          if (!D.loop && b % run.cycle >= P.r.length) return stop();
+          run.limit = D.loop ? Infinity : Math.floor(b / run.cycle) * run.cycle + P.r.length;
           run.targets = run.targets.filter((a) => a.b < run.limit);
           run.placed = Math.min(run.placed, run.limit - 1);
         }
@@ -1065,7 +1087,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
       function help() {
         dialog(
           "Practice guide",
-          `<p>Connect a piano with MIDI or tap F and J. In two-hand mode notes below the split go left, the split and above go right. In single-hand mode any piano key works. Only attacks are scored.</p><p>Listen plays the target with a high right-hand and low left-hand sound. Start plays only the click. BPM counts the denominator unit. Lead-in always marks each beat, even with clicks muted.</p><p>Edit the grid to write notes. Set a different division on each beat with its number. Swing delays the midpoint of each beat for even divisions. Click swing is independent.</p><p>Feedback uses the nearest available target for that hand. Negative values are early. Accuracy includes misses and extra notes. Use wired audio and adjust input compensation in Settings if needed.</p><p>Changing tempo or editing the score stops a take. Click edits work during playback. Your draft, library and history stay in this browser.</p>`,
+          `<p>Connect a piano with MIDI or tap F and J. In two-hand mode notes below the split go left, the split and above go right. In single-hand mode any piano key works. Only attacks are scored.</p><p>Listen plays the target with a high right-hand and low left-hand sound. Start plays only the click. BPM counts the denominator unit. Lead-in always marks each beat, even with clicks muted. Enable Loop and Repeat lead-in before starting to count in again between passes. Reset taps are unscored except for notes within the timing window of a target.</p><p>Edit the grid to write notes. Set a different division on each beat with its number. Swing delays the midpoint of each beat for even divisions. Click swing is independent.</p><p>Feedback uses the nearest available target for that hand. Negative values are early. Accuracy includes misses and extra notes. Use wired audio and adjust input compensation in Settings if needed.</p><p>Changing tempo or editing the score stops a take. Click edits work during playback. Your draft, library and history stay in this browser.</p>`,
         );
       }
       let layout = [];
@@ -1243,6 +1265,33 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           ) +
           `<p class="sub section">Tap a cell to toggle a note. Each beat has its own division. Changing divisions keeps notes that fit the new grid.</p>`;
       }
+      function clickIndex(R, b) {
+        // Continuous loops preserve polyrhythms. After a reset, start the click from beat one.
+        return (R.cycle === P.r.length ? b : b % R.cycle) % D.metro.length;
+      }
+      // Preserve the saved IDs, gain and tuning of the original click and accent.
+      const levels = [
+        {name:"Off", gain:0, pitch:0},
+        {name:"Click", gain:.75, pitch:1},
+        {name:"Accent", gain:1.25, pitch:1.55},
+        {name:"Ghost", gain:.16, pitch:.67},
+        {name:"Soft", gain:.4, pitch:.83},
+        {name:"Strong", gain:1.85, pitch:1.95}
+      ];
+      const order = [0,3,4,1,2,5];
+      let brush = -1;
+      function marksFor(v) {
+        const rank = order.indexOf(+v);
+        return rank ? '<i style="height:' + (rank * 5 + 2) + 'px"></i>' : '<i></i>';
+      }
+      function chooseLevel(v) {
+        brush = v;
+        for (const button of $("palette").children) {
+          const active = +button.dataset.level === v;
+          button.classList.toggle("on", active);
+          button.setAttribute("aria-pressed", active);
+        }
+      }
       function flip(h, b, j, n, el) {
         if (h !== "metro") {
           stop();
@@ -1250,7 +1299,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         }
         let a = h === "metro" ? D.metro : P[h],
           s = a[b],
-          v = (+s[j] + 1) % n;
+          v = n === 2 ? 1 - s[j] : brush < 0 ? order[(order.indexOf(+s[j]) + 1) % order.length] : brush;
         a[b] = s.slice(0, j) + v + s.slice(j + 1);
         save();
         if (n === 2) {
@@ -1259,9 +1308,9 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           last = null;
           feedback();
         } else {
-          el.className = "s" + v;
-          el.innerHTML = "<i></i>" + (v === 2 ? "<i></i>" : "");
-          el.title = ["Silent", "Click", "Accent"][v];
+          el.classList.replace("s" + s[j], "s" + v);
+          el.innerHTML = marksFor(v);
+          el.title = levels[v].name;
         }
       }
       function clickChange() {
@@ -1302,15 +1351,21 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
               btn("sliders-horizontal", "", "clickSettings()", "tiny", "Customize beats"),
             "section wrap",
           ) +
-          `<div class="cells section" style="opacity:${D.enabled ? 1 : 0.45}">${map(D.metro, (s, i) => `<div class="beat">${map([...s], (v, j) => `<div class="step"><small>${sub(j, s.length, i % P.b)}</small><button id="c${i}-${j}" title="${["Silent", "Click", "Accent"][v]}" class="s${v}" onclick="flip('metro',${i},${j},3,this)"><i></i>${v === "2" ? "<i></i>" : ""}</button></div>`)}</div>`)}</div>` +
+          `<div class="cells section" style="opacity:${D.enabled ? 1 : 0.45}">${map(D.metro, (s, i) => `<div class="beat">${map([...s], (v, j) => `<div class="step"><small>${sub(j, s.length, i % P.b)}</small><button id="c${i}-${j}" title="${levels[v].name}" class="s${v}" onclick="flip('metro',${i},${j},levels.length,this)">${marksFor(v)}</button></div>`)}</div>`)}</div>` +
           row(
-            "<small>Tap to cycle · Off / Click / Accent</small>" +
+            `<div id="palette" class="row wrap">${map([-1,...order], v =>
+                `<button data-level="${v}" class="ghost ${brush === v ? 'on' : ''}" aria-pressed="${brush === v}" onclick="chooseLevel(${v})">${v === -1 ? 'Cycle' : levels[v].name}</button>`
+              )}</div>`,
+            "foot",
+          ) +
+          row(
+            "<small>Cycle or pick a level, then tap cells</small>" +
               row(
                 map(["Beats", "Offbeats", "All", "Clear"], (s, i) =>
                   btn("", s, "fillClick(" + i + ")", "ghost link"),
                 ),
               ),
-            "space wrap foot",
+            "space wrap",
           );
       }
       function fillClick(k) {
@@ -1515,6 +1570,8 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           mode,
           q,
           leadBeats,
+          // Absolute beat numbers include reset bars. Score indices only cover the playing part.
+          cycle: P.r.length + (D.repeatLead && mode !== "record" ? leadBeats : 0),
           limit: D.loop && mode !== "record" ? Infinity : P.r.length,
           count: 0,
           t: ctx.currentTime + 0.16 + leadBeats * q,
@@ -1539,6 +1596,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         frame();
       }
       function statusView() {
+        leadControls();
         let m = run?.mode;
         $("play").setAttribute("aria-label", m === "practice" || m === "record" ? "Stop" : "Start");
         $("listen").setAttribute("aria-label", m === "listen" ? "Stop" : "Listen");
@@ -1563,20 +1621,21 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           horizon = (now + 0.065 - t) / q,
           limit = R.limit;
         for (let b = Math.max(-R.leadBeats, Math.floor(pos - 0.1)); b <= horizon && b < limit; b++) {
-          let s = b < 0 ? "2" : D.metro[b % D.metro.length];
+          const counting = b < 0 || b % R.cycle >= N;
+          let s = counting ? "2" : D.metro[clickIndex(R, b)];
           for (let i = 0; i < s.length; i++) {
             let a = b + warp(i, s.length, D.ms),
               key = b + "-" + i + "-" + s.length;
             if (a > horizon || a < pos - 0.035 || R.scheduled.has(key)) continue;
             R.scheduled.add(key);
-            if (b < 0) tone(t + a * q, b % P.b === 0 ? 1550 : 1040, 0.25);
+            if (counting) tone(t + a * q, b % P.b === 0 ? 1550 : 1040, 0.25);
             else if (+s[i] && D.enabled) {
               let bell = D.sound === "Bell",
                 wood = D.sound === "Wood";
               tone(
                 t + a * q,
-                (wood ? 800 : bell ? 1120 : 1750) * (s[i] == 2 ? 1.55 : 1),
-                D.vol * 0.003 * (s[i] == 2 ? 1.25 : 0.75),
+                (wood ? 800 : bell ? 1120 : 1750) * levels[s[i]].pitch,
+                D.vol * 0.003 * levels[s[i]].gain,
                 wood ? 0.052 : bell ? 0.19 : 0.029,
                 wood ? "triangle" : "sine",
               );
@@ -1587,8 +1646,9 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           for (let k of R.scheduled) if (parseInt(k) < pos - 2) R.scheduled.delete(k);
         while (R.placed + 1 <= horizon + 0.5 / q && R.placed + 1 < limit) {
           let b = ++R.placed;
+          if (b % R.cycle >= N) continue;
           for (let h of hands()) {
-            let s = P[h][b % N];
+            let s = P[h][b % R.cycle];
             for (let j = 0; j < s.length; j++)
               if (+s[j]) R.targets.push({ h, b, j, time: t + (b + warp(j, s.length, P.swing)) * q });
           }
@@ -1620,6 +1680,8 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             a = x;
             dist = Math.abs(time - x.time);
           }
+        // Keep the normal early/late window at the edges, but never score stray reset taps.
+        if (!a && (time < R.t || ((time - R.t) / R.q) % R.cycle >= P.r.length)) return;
         if (!a) return record(h, "extra");
         let err = Math.round((time - a.time) * 1000);
         record(h, Math.abs(err) <= D.tol ? "ok" : err < 0 ? "early" : "late", err, a);
@@ -1650,7 +1712,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         feedback();
       }
       function paint(a) {
-        let g = $("note-" + a.h + "-" + (a.b % P.r.length) + "-" + a.j);
+        let g = $("note-" + a.h + "-" + (a.b % run.cycle) + "-" + a.j);
         if (g) g.setAttribute("fill", a.key === "ok" ? "#059978" : a.key === "miss" ? "#db426a" : "#d18a20");
       }
       function frame() {
@@ -1659,23 +1721,29 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         let pos = (clock() - R.t) / R.q,
           b = Math.floor(pos),
           N = P.r.length,
-          index = b % N;
+          index = b % R.cycle,
+          counting = b < 0 || index >= N;
         if ((b !== R.b || !R.done) && b < R.limit) {
           R.b = b;
           R.done = 1;
-          const count = R.leadBeats + b;
+          const count = b < 0 ? R.leadBeats + b : index - N;
+          if (counting) {
+            $("cursor").setAttribute("opacity", 0);
+            R.lit?.classList.remove("lit");
+            R.lit = null;
+          }
           $("state").textContent =
-            count < 0
+            b < -R.leadBeats
               ? "Ready"
-              : b < 0
-              ? `Lead-in · Bar ${1 + Math.floor(count / P.b)}/${R.leadBeats / P.b} · Beat ${1 + count % P.b}/${P.b}`
+              : counting
+              ? `${b < 0 ? "Lead-in" : "Reset"} · Bar ${1 + Math.floor(count / P.b)}/${R.leadBeats / P.b} · Beat ${1 + count % P.b}/${P.b}`
               : (R.mode === "listen" ? "Listening" : R.mode === "record" ? "Recording" : "Practicing") +
                 " · Loop " +
-                (1 + Math.floor(b / N)) +
+                (1 + Math.floor(b / R.cycle)) +
                 " · Beat " +
                 ((b % P.b) + 1);
           if (
-            b >= 0 &&
+            !counting &&
             b < R.limit &&
             (index < bar * P.b || index >= bar * P.b + layout.length || index === 0)
           ) {
@@ -1684,7 +1752,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             for (let a of R.targets) if (a.done && a.b >= b) paint(a);
           }
         }
-        if (b >= 0 && b < R.limit) {
+        if (!counting && b < R.limit) {
           let { x, w } = layout[index - bar * P.b],
             f = pos - b,
             cur = $("cursor"),
@@ -1696,7 +1764,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           X *= cur.ownerSVGElement.clientWidth / cur.ownerSVGElement.viewBox.baseVal.width;
           if (X - el.scrollLeft > el.clientWidth - 38 || X < el.scrollLeft)
             el.scrollLeft = Math.max(0, X - 140);
-          let i = b % D.metro.length,
+          let i = clickIndex(R, b),
             s = D.metro[i],
             j = 0;
           while (j + 1 < s.length && warp(j + 1, s.length, D.ms) <= f) j++;

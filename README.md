@@ -10,6 +10,8 @@
 4. In two-hand mode play below the split for the left hand and at or above it for the right. The default split is middle C, MIDI note 60. Single-hand patterns accept any pitch. Only attacks are evaluated.
 5. Turn off Loop to finish at the end of the current pass. Open **Progress** to compare takes and inspect each hand.
 
+For a break between passes, select a lead-in length, enable **Loop** and check **Repeat lead-in** before starting. Practice and Listen will repeat the same count-in between passes. Each reset shows the bar and beat, then restarts the custom click at its first step. There are no targets during the reset. Early and late hits can still match a target within 150 ms of the boundary. Leave the checkbox off for continuous looping.
+
 ## Writing and recording
 
 Choose **New** for meter and length. **Edit pattern** shows the current bar. Change the divisions of individual beats for each hand or set the whole bar. When changing grid resolution, only notes that align with the new grid survive. Add or duplicate bars as needed.
@@ -18,7 +20,7 @@ Use **Record** to replace or overdub one pass. Each note snaps to the nearest gr
 
 ## Click practice
 
-Each click cell cycles between silent, normal and accented. Try **Offbeats** with eighths or silence individual beats while the score continues. The sliders button opens the custom cycle editor. Save named click patterns here. A cycle can span 1–128 beats with 1–64 slots per beat. An odd-length cycle against 4/4 shifts the click across the bar line.
+Use **Cycle** to step through Off, Ghost, Soft, Click, Accent and Strong. Or choose a level and tap several cells to apply it directly. The five audible levels differ in both pitch and volume. Try **Offbeats** with eighths or silence individual beats while the score continues. The sliders button opens the custom cycle editor. Save named click patterns here. A cycle can span 1–128 beats with 1–64 slots per beat. An odd-length cycle against 4/4 shifts the click across the bar line.
 
 The score and click have independent swing controls. At 50% the midpoint is straight. At 67% it falls around two thirds of the way through the beat. Even subdivisions stretch proportionally on each side of the midpoint. Odd divisions stay even. For swung jazz practice set click swing to match the score if subdividing.
 
