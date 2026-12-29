@@ -26,6 +26,14 @@ Choose **New** for meter and length. **Edit pattern** shows the current bar. Cha
 
 Use **Record** to replace or overdub one pass. Each note snaps to the nearest grid point. Recording always gives at least one lead-in bar. Review the result, undo if necessary and **Save** before loading another pattern.
 
+## Replay your performance
+
+Check **Record take** above the score before pressing Start. Play the exercise, press Stop, then open **Replay**. Editor recordings also create a replay automatically. Each take preserves the input timing after latency compensation, MIDI pitch, key velocity and duration. F and J use two fixed pitches. Playback synthesizes the notes locally without using a microphone. It does not capture your piano’s sound or sustain pedal.
+
+The upper lane shows the right hand and the lower lane shows the left. Compare the colored notes with the gray score markers. Mute either hand, add the target rhythm or the recorded clicks, and slow the take to 75% or 50%. Click the timeline to jump. The editor’s guide uses the grid after recording. The opening count-in is skipped, while reset bars and tempo changes remain part of the take.
+
+Replay stores the latest 30 performances in this browser using IndexedDB. Choose a recording from the dropdown or open a practice recording from Progress. Deleting a recording keeps the timing statistics. Library exports contain patterns only.
+
 ## Click practice
 
 Use **Cycle** to step through Off, Ghost, Soft, Click, Accent and Strong. Or choose a level and tap several cells to apply it directly. The five audible levels differ in both pitch and volume. Try **Offbeats** with eighths or silence individual beats while the score continues. The sliders button opens the custom cycle editor. Save named click patterns here. A cycle can span 1–128 beats with 1–64 slots per beat. An odd-length cycle against 4/4 shifts the click across the bar line.

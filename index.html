@@ -229,6 +229,12 @@
       flex-wrap: wrap;
     }
     .transport .tempo {flex-basis: 80px; width: auto}
+    #roll {width:100%;height:174px;background:#f8f8fc;display:block;border-radius:12px;cursor:crosshair}
+    #needle {pointer-events:none;position:absolute;top:8px;bottom:8px;width:2px;background:#30274d}
+    #rate {width:98px}
+    #takeList {min-width:0;flex:1}
+    .recLight {font-size:12px;font-weight:700;color:#ca3151}
+    #takeControls button {height:32px;font-size:13px}
     #autoTempo {font-size:13px; height:32px; padding:0 10px}
     #autoTempo:disabled {opacity:1;cursor:default}
     #autoTempo svg {width:16px}
@@ -921,6 +927,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         $("modal").showModal();
       }
       function closeDialog() {
+        closeReplay();
         $("modal").close();
       }
       const presets = [];
@@ -960,6 +967,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         ramp: {enabled:false, step:5, every:4, cap:160},
         lead: 1,
         repeatLead: false,
+        arm: false,
         loop: true,
         split: 60,
         offset: 0,
@@ -1046,7 +1054,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (page) return page === 1 ? library() : progress();
         $("main").innerHTML =
           `<div class="row space title wrap"><div><div class="row"><h1>${esc(P.name)}</h1>${btn("chevron-down", "", "nav(1)", "tiny ghost", "Choose pattern")}</div><div class="row muted" style="margin-top:5px"><span class="tag">${esc(P.style)}</span>${P.b}/${P.d} · ${bars()} bar${bars() > 1 ? "s" : ""} · ${P.hands === "rl" ? "Both hands" : hand(P.hands) + " hand"}${P.swing !== 50 ? " · Swing " + P.swing + "%" : ""}</div></div><div class="row">${btn(edit ? "check" : "pencil", edit ? "Done" : "Edit pattern", "toggleEdit()", edit ? "on" : "")}${btn("bookmark", "Save", "savePattern()")}${btn("plus", "New", "newPattern()", "primary")}</div></div>
-<section class="card"><div class="row space wrap scorebar"><div class="pill" id="state"></div><div class="row wrap"><button id="autoTempo" onclick="tempoSetup()"></button><div id="pager" class="row"></div></div></div><div class="score" id="score"></div><div class="edit pad" id="editor" ${edit ? "" : "hidden"}></div><div class="transport row">
+<section class="card"><div class="row space wrap scorebar"><div class="row wrap"><div class="pill" id="state"></div><div class="row" id="takeControls"></div></div><div class="row wrap"><button id="autoTempo" onclick="tempoSetup()"></button><div id="pager" class="row"></div></div></div><div class="score" id="score"></div><div class="edit pad" id="editor" ${edit ? "" : "hidden"}></div><div class="transport row">
 ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<button id="play"')}${btn("headphones", "Listen", "start('listen')").replace("<button", '<button id="listen"')}<span class="divider"></span>
 <div class="row"><div class="group">${btn("minus", "", "tempo((run?.bpm ?? D.bpm)-1)", "", "Slower")}<input type="number" aria-label="Tempo" id="bpm" value="${D.bpm}" onchange="tempo(this.value)">${btn("plus", "", "tempo((run?.bpm ?? D.bpm)+1)", "", "Faster")}</div><small>BPM</small></div><input class="grow tempo" aria-label="Tempo slider" type="range" min="20" max="320" id="speed" value="${D.bpm}" oninput="tempo(this.value)"><span class="divider"></span><div class="row"><label>Lead-in</label>${sel(
             arr(17, (i) => [i, i === 0 ? "None" : i + " bar" + (i === 1 ? "" : "s")]),
@@ -1510,7 +1518,9 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
               if ($("monitor"))
                 $("monitor").textContent =
                   "Note " + n + " · " + hand(P.hands === "rl" ? (n < D.split ? "l" : "r") : P.hands);
-              hit(n < D.split ? "l" : "r", e.timeStamp);
+              hit(n < D.split ? "l" : "r", e.timeStamp,n,v,(status&15)+":"+n);
+            } else if ((status&240)===128 || (status&240)===144) {
+              noteUp((status&15)+":"+n,e.timeStamp);
             }
           };
         midiStatus();
@@ -1556,7 +1566,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           ? t.contextTime + (ms - t.performanceTime) / 1000
           : ctx.currentTime + (ms - performance.now()) / 1000 - (ctx.outputLatency || 0);
       }
-      function tone(t, f, g, d = 0.055, type = "sine") {
+      function tone(t, f, g, d = 0.055, type = "sine",output=master) {
         if (g <= 0) return;
         let o = ctx.createOscillator(),
           a = ctx.createGain();
@@ -1566,7 +1576,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         a.gain.exponentialRampToValueAtTime(g, t + 0.0015);
         a.gain.exponentialRampToValueAtTime(0.0001, t + d);
         o.connect(a);
-        a.connect(master);
+        a.connect(output);
         o.start(t);
         o.stop(t + d + 0.005);
       }
@@ -1577,10 +1587,241 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         total = (s) => played(s) + s.miss + s.extra,
         accuracy = (s) => (total(s) ? Math.round((s.ok * 100) / total(s)) + "%" : "—"),
         mean = (s) => (played(s) ? Math.round(s.sum / played(s)) + " ms" : "—");
+      // Keep input events separate from both the quantized score and the scoring queue.
+      let recentTakes = [], review = null, takeDB;
+      function takeControls() {
+        const el = $("takeControls");
+        if (!el) return;
+        const recording = !!run?.take;
+        el.innerHTML = run
+          ? recording ? '<span class="recLight">● Recording take</span>' : ""
+          : `<label class="repeatLead" title="Capture MIDI or F/J during Practice"><input id="arm" type="checkbox" ${D.arm ? "checked" : ""} onchange="D.arm=this.checked;save();this.blur()">Record take</label>` +
+            (recentTakes.length ? btn("headphones","Replay","openReplay()","on","Replay") : "");
+      }
+      function openTakeDB() {
+        return new Promise((resolve,reject)=>{
+          const req = indexedDB.open("pulsework-takes",1);
+          req.onupgradeneeded = () => req.result.createObjectStore("takes",{keyPath:"id"});
+          req.onerror = () => reject(req.error);
+          req.onsuccess = () => resolve(req.result);
+        });
+      }
+      async function loadTakes() {
+        try {
+          takeDB = await openTakeDB();
+          const req = takeDB.transaction("takes").objectStore("takes").getAll();
+          req.onsuccess = () => {
+            recentTakes = [...new Map([...req.result,...recentTakes].map(t=>[t.id,t])).values()].sort((a,b)=>b.id-a.id);
+            takeControls();
+          };
+        } catch { /* Replay still works for the open tab. */ }
+      }
+      function storeTake(take, remove) {
+        try {
+          const tr = takeDB.transaction("takes","readwrite");
+          const store = tr.objectStore("takes");
+          if (take) store.put(take);
+          if (remove) store.delete(remove.id);
+          tr.onabort = () => say("Could not save replay in browser storage.");
+        } catch { say("Replays available in this tab only."); }
+      }
+      function noteUp(key,ms) {
+        const n = run?.held?.get(key);
+        if (!n) return;
+        n.d = Math.max(.025,clock(ms)-run.t-D.offset/1000-n.t);
+        run.held.delete(key);
+      }
+      function rememberHit(R,h,time,pitch,velocity,key) {
+        if (!R.take || time < R.t-(R.mode==="record" ? Math.max(.15,.4*R.q) : .15) || time > timeAt(R,R.limit)+.15) return;
+        const n = {t:time-R.t,h,pitch,velocity,d:0};
+        const previous = R.held.get(key);
+        if (previous) previous.d = Math.max(.025,n.t-previous.t);
+        R.held.set(key,n);
+        R.take.notes.push(n);
+      }
+      function finishTake(R) {
+        const take = R.take;
+        if (!take?.notes.length) return;
+        take.id = Date.now();
+        take.name = P.name;
+        take.mode = R.mode === "record" ? "Editor" : "Practice";
+        take.tempo = tempoRange(R);
+        const end = Math.min(clock(),timeAt(R,R.limit))-R.t;
+        for (const n of R.held.values()) n.d = Math.max(.08,end-n.t);
+        take.start = Math.min(0,take.notes[0].t)-.12;
+        take.end = take.notes.reduce((v,n)=>Math.max(v,n.t+n.d),end)+.28;
+        take.clicks = take.clicks.filter(c=>c.t<end-.001);
+        // In the editor the comparison is the resulting grid, including overdubs.
+        for (let b=0;b<R.limit && timeAt(R,b)-R.t<end-.001;b++) {
+          const index = b % R.cycle;
+          if (index >= P.r.length) continue;
+          for (const h of hands()) {
+            const s = P[h][index];
+            for (let i=0;i<s.length;i++) if (+s[i]) {
+              const t = timeAt(R,b+warp(i,s.length,P.swing))-R.t;
+              if (t<end-.001) take.guide.push({t,h});
+            }
+          }
+        }
+        recentTakes.unshift(take);
+        storeTake(take,recentTakes.length>30 ? recentTakes.pop() : null);
+      }
+      const stamp = sec => Math.floor(sec/60)+":"+String(Math.floor(sec%60)).padStart(2,"0");
+      function openReplay(id) {
+        if (run) return;
+        closeReplay();
+        let take = recentTakes.find(t=>t.id===id) || recentTakes[0];
+        if (!take) return;
+        const duration = take.end-take.start;
+        review = {take,duration,pos:0,speed:1,events:[
+          ...take.notes.map(n=>({...n,track:n.h})),
+          ...take.guide.map(n=>({...n,track:"guide"})),
+          ...take.clicks.map(n=>({...n,track:"click"}))
+        ].sort((a,b)=>a.t-b.t)};
+        const track = (id,name,on) => `<label class="repeatLead"><input type="checkbox" id="track-${id}" ${on?"checked":""} onchange="mixReplay()">${name}</label>`;
+        dialog("Replay take", `<div class="row">${sel(recentTakes.map(t=>[t.id,t.name+" · "+t.mode+" · "+new Date(t.id).toLocaleString()]),take.id,"openReplay(+this.value)","takeList")}${btn("trash-2","","deleteReplay()","tiny ghost","Delete replay")}</div>
+          <div class="row space"><b>${take.tempo} BPM · ${take.notes.length} notes</b><small>Original timing · MIDI playback</small></div>
+          <div style="position:relative"><i id="needle"></i><canvas id="roll" height="174" aria-label="Your notes and target rhythm"></canvas></div>
+          <div class="row"><small id="elapsed">0:00</small><input type="range" min="0" max="${duration}" step=".001" value="0" id="seek" aria-label="Replay position" oninput="seekReplay(+this.value)"><small>${stamp(duration)}</small></div>
+          <div class="row wrap space">${track("r","Right hand",true)}${track("l","Left hand",true)}${track("guide",take.mode==="Editor"?"Grid":"Target",false)}${track("click","Metronome",false)}</div>
+          <div class="row wrap">${btn("play","Play take","toggleReplay()","primary grow").replace("<button",'<button id="reviewPlay"')}${btn("rotate-ccw","","seekReplay(0)","tiny","Rewind")}${sel([[.5,"0.5×"],[.75,"0.75×"],[1,"1×"]],1,"rateReplay(+this.value)","rate")}</div>
+          <p class="sub">Colored bars show your key presses. Gray ticks show the score. Click the timeline to jump. The last 30 recordings stay in this browser.</p>`);
+        $("roll").onclick = e=>{
+          const rect = e.target.getBoundingClientRect();
+          seekReplay(clamp((e.clientX-rect.left-42)/(rect.width-54),0,1)*duration);
+        };
+        $("reviewPlay").setAttribute("aria-label","Play take");
+        $("rate").setAttribute("aria-label","Replay speed");
+        $("takeList").setAttribute("aria-label","Recording");
+        $("track-click").disabled = !take.clicks.length;
+        $("track-guide").disabled = !take.guide.length;
+        drawReplay();
+      }
+      function deleteReplay() {
+        if (!confirm("Delete this recording? Practice results will stay in Progress.")) return;
+        const t = review.take;
+        recentTakes = recentTakes.filter(x=>x!==t);
+        storeTake(null,t);
+        closeReplay();
+        if (recentTakes.length) openReplay(); else closeDialog();
+        takeControls();
+        if (page===2) progress();
+      }
+      function drawReplay() {
+        const r = review, canvas = $("roll");
+        if (!r || !canvas) return;
+        const w = canvas.clientWidth, scale = devicePixelRatio || 1;
+        canvas.width = w*scale; canvas.height=174*scale;
+        const c = canvas.getContext("2d"); c.scale(scale,scale);
+        const x = t=>42+(w-54)*(t-r.take.start)/r.duration;
+        c.font = "bold 12px DM";
+        for (const [h,y] of [["r",51],["l",119]]) {
+          c.fillStyle=color(h); c.fillText(h.toUpperCase()+"H",10,y+4);
+          c.fillStyle="#ecebf4"; c.fillRect(42,y,w-54,1);
+        }
+        c.fillStyle="#d8d6e5";
+        for (const n of r.take.clicks) c.fillRect(x(n.t),12,1,145);
+        c.fillStyle="#89899f";
+        for (const n of r.take.guide) c.fillRect(x(n.t)-1,n.h==="r"?23:91,2,56);
+        const bounds = {r:[127,0],l:[127,0]};
+        for (const n of r.take.notes) {
+          const b=bounds[n.h]; b[0]=Math.min(b[0],n.pitch);b[1]=Math.max(b[1],n.pitch);
+        }
+        for (const n of r.take.notes) {
+          const [lo,hi]=bounds[n.h], y=(n.h==="r"?51:119)-40*(n.pitch-(hi+lo)/2)/Math.max(4,hi-lo);
+          c.fillStyle=color(n.h);c.globalAlpha=.5+.5*n.velocity/127;
+          c.fillRect(x(n.t),y-5,Math.max(3,x(n.t+n.d)-x(n.t)),10);
+        }
+        c.globalAlpha=1;
+        updatePosition(r);
+      }
+      function updatePosition(r) {
+        $("seek").value=r.pos;
+        $("elapsed").textContent=stamp(r.pos);
+        $("needle").style.left=42+($("roll").clientWidth-54)*r.pos/r.duration+"px";
+      }
+      function mixReplay() {
+        if (!review?.outputs) return;
+        for (const [name,node] of Object.entries(review.outputs))
+          node.gain.setTargetAtTime($("track-"+name).checked?1:0,ctx.currentTime,.004);
+      }
+      function replayNote(r,n,t) {
+        const out=r.outputs[n.track];
+        if (n.track==="guide") return tone(t,n.h==="r"?1320:660,.15,.07,"sine",out);
+        if (n.track==="click") return tone(t,n.f,n.g,n.d,n.type,out);
+        const hz=440*2**((n.pitch-69)/12), len=n.d/r.speed;
+        for (const [mult,level] of [[1,.21],[2,.07],[3,.028]]) {
+          if (hz*mult>ctx.sampleRate*.48) continue;
+          const o=ctx.createOscillator(),amp=ctx.createGain(),peak=level*(n.velocity/127)**.8;
+          o.frequency.value=hz*mult;
+          amp.gain.setValueAtTime(0,t);
+          amp.gain.linearRampToValueAtTime(peak,t+.004);
+          amp.gain.exponentialRampToValueAtTime(Math.max(.00001,peak*Math.exp(-len*mult*1.6)),t+len);
+          amp.gain.exponentialRampToValueAtTime(.00001,t+len+.17);
+          o.connect(amp);amp.connect(out);o.start(t);o.stop(t+len+.18);
+        }
+      }
+      function replayTick(r) {
+        if (review!==r || !r.playing) return;
+        while (r.i<r.events.length) {
+          const n=r.events[r.i],t=r.base+(n.t-r.take.start)/r.speed;
+          if (t>ctx.currentTime+.09) break;
+          replayNote(r,n,Math.max(t,ctx.currentTime));r.i++;
+        }
+        r.pos=clamp((clock()-r.base)*r.speed,r.from,r.duration);
+        updatePosition(r);
+        if (r.pos>=r.duration) pauseReplay();
+      }
+      function pauseReplay() {
+        if (!review) return;
+        clearInterval(review.timer);
+        review.bus?.disconnect();review.outputs=null;review.playing=false;
+        if ($("reviewPlay")) {
+          $("reviewPlay").innerHTML=I("play")+" Play take";
+          $("reviewPlay").setAttribute("aria-label","Play take");
+          $("reviewPlay").title="Play take";
+        }
+      }
+      async function toggleReplay() {
+        const r=review;
+        if (!r) return;
+        if (r.playing) return pauseReplay();
+        ctx ??= new AudioContext({latencyHint:"interactive"});
+        await ctx.resume();
+        if (r!==review || r.playing) return;
+        if (r.pos>=r.duration) r.pos=0;
+        r.playing=true;r.from=r.pos;
+        r.bus=ctx.createDynamicsCompressor();r.bus.connect(ctx.destination);
+        r.outputs={};
+        for (const name of ["l","r","guide","click"]) {
+          const g=r.outputs[name]=ctx.createGain();g.gain.value=$("track-"+name).checked?1:0;g.connect(r.bus);
+        }
+        r.base=ctx.currentTime+.045-r.pos/r.speed;
+        r.i=0;
+        // Resume held notes for the remaining duration when seeking into a chord.
+        while(r.i<r.events.length && r.events[r.i].t-r.take.start<r.pos-.001) {
+          const n=r.events[r.i++], remaining=n.t+n.d-r.take.start-r.pos;
+          if(n.pitch!==undefined && remaining>.02)
+            replayNote(r,{...n,d:remaining},r.base+r.pos/r.speed);
+        }
+        $("reviewPlay").innerHTML=I("pause")+" Pause";
+        $("reviewPlay").setAttribute("aria-label","Pause");
+        $("reviewPlay").title="Pause";
+        r.timer=setInterval(()=>replayTick(r),16);replayTick(r);
+      }
+      function seekReplay(pos) {
+        const playing=review.playing;
+        pauseReplay();review.pos=pos;updatePosition(review);
+        if (playing && pos<review.duration) toggleReplay();
+      }
+      function rateReplay(rate) {review.speed=rate;seekReplay(review.pos)}
+      function closeReplay(){pauseReplay();review=null}
+      $("modal").addEventListener("close",()=>{if(!$("modal").open)closeReplay()});
+      loadTakes();
       function recordSetup() {
         dialog(
           "Record a pattern",
-          `<p>Play one pass through all ${bars()} bars at ${D.bpm} BPM after a ${D.lead || 1}-bar lead-in. Notes snap to the nearest subdivision for each hand. Set your grid before recording.</p><p>${input ? "MIDI input · " + esc(input.name) : "Use F and J or enable MIDI in Settings first."}</p>` +
+          `<p>Play one pass through all ${bars()} bars at ${D.bpm} BPM after a ${D.lead || 1}-bar lead-in. Notes snap to the nearest subdivision for each hand. Set your grid before recording. Use Replay afterward to compare your original timing with the grid.</p><p>${input ? "MIDI input · " + esc(input.name) : "Use F and J or enable MIDI in Settings first."}</p>` +
             row(
               btn("plus", "Overdub", "beginTake(false)") +
                 btn("piano", "Replace notes", "beginTake(true)", "primary"),
@@ -1651,6 +1892,8 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           mode,
           q,
           leadBeats,
+          take: mode === "record" || (mode === "practice" && D.arm) ? {notes:[],clicks:[],guide:[]} : null,
+          held: new Map(),
           // Absolute beat numbers include reset bars. Score indices only cover the playing part.
           cycle: P.r.length + (D.repeatLead && mode !== "record" ? leadBeats : 0),
           limit: D.loop && mode !== "record" ? Infinity : P.r.length,
@@ -1679,6 +1922,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
       }
       function statusView() {
         leadControls();
+        takeControls();
         let m = run?.mode;
         $("play").setAttribute("aria-label", m === "practice" || m === "record" ? "Stop" : "Start");
         $("listen").setAttribute("aria-label", m === "listen" ? "Stop" : "Listen");
@@ -1709,17 +1953,19 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
               key = b + "-" + i + "-" + s.length;
             if (a > horizon || a < pos - 0.035 || R.scheduled.has(key)) continue;
             R.scheduled.add(key);
-            if (counting) tone(timeAt(R,a), b % P.b === 0 ? 1550 : 1040, 0.25);
+            const clickTime=timeAt(R,a);
+            if (counting) {
+              const f=b%P.b===0?1550:1040;
+              tone(clickTime,f,.25);
+              if(b>=0) R.take?.clicks.push({t:clickTime-R.t,f,g:.25,d:.055,type:"sine"});
+            }
             else if (+s[i] && D.enabled) {
               let bell = D.sound === "Bell",
                 wood = D.sound === "Wood";
-              tone(
-                timeAt(R,a),
-                (wood ? 800 : bell ? 1120 : 1750) * levels[s[i]].pitch,
-                D.vol * 0.003 * levels[s[i]].gain,
-                wood ? 0.052 : bell ? 0.19 : 0.029,
-                wood ? "triangle" : "sine",
-              );
+              const f=(wood ? 800 : bell ? 1120 : 1750)*levels[s[i]].pitch,
+                g=D.vol*.003*levels[s[i]].gain, d=wood?.052:bell?.19:.029, type=wood?"triangle":"sine";
+              tone(clickTime,f,g,d,type);
+              if(g>0) R.take?.clicks.push({t:clickTime-R.t,f,g,d,type});
             }
           }
         }
@@ -1748,11 +1994,12 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         if (heard >= timeAt(R,limit) + Math.max(0.18, D.offset / 1000 + 0.17)) stop();
       }
       // Consume each matching target once, separately for each hand.
-      function hit(h, ms) {
+      function hit(h, ms, pitch=h==="l"?48:60, velocity=88, key=h==="l"?"KeyF":"KeyJ") {
         let R = run;
         if (!R || R.mode === "listen") return;
         if (P.hands !== "rl") h = P.hands;
         let time = clock(ms) - D.offset / 1000;
+        rememberHit(R,h,time,pitch,velocity,key);
         if (R.mode === "record") return capture(h, time);
         if (time < R.t - 0.15 || time > timeAt(R,R.limit) + 0.15) return;
         let a,
@@ -1874,6 +2121,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         clearInterval(R.timer);
         cancelAnimationFrame(R.raf);
         master.disconnect();
+        finishTake(R);
         R.lit?.classList.remove("lit");
         $("bpm").value = $("speed").value = D.bpm;
         if (R.mode === "record") {
@@ -1888,7 +2136,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           render();
           say(
             R.count
-              ? "Recorded " + R.count + " attacks · review and save"
+              ? "Recorded " + R.count + " attacks · choose Replay to listen"
               : "No notes recorded · restored pattern",
           );
           return;
@@ -1899,6 +2147,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             date: Date.now(),
             bpm: D.bpm,
             endBpm: R.endBpm || D.bpm,
+            replayId: R.take?.id,
             all: R.all,
             l: R.l,
             r: R.r,
@@ -1935,6 +2184,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           `<p>${esc(R.name || P.name)} · ${tempoRange(R)} BPM · ±${R.tol || D.tol} ms</p><div class="scroll"><table><tr><th></th><th>Left</th><th>Right</th><th>Total</th></tr>${map(["Accuracy", "On time", "Early", "Late", "Missed", "Extra", "Avg. offset", "Avg. absolute error"], (k, i) => `<tr><td style="color:${i===2?timingColors.early:i===3?timingColors.late:"inherit"}">` + k + "</td>" + map([R.l, R.r, R.all], (s) => "<td>" + [accuracy(s), s.ok, s.early, s.late, s.miss, s.extra, mean(s), played(s) ? Math.round(s.abs / played(s)) + " ms" : "—"][i] + "</td>") + "</tr>")}</table></div><p class="sub">Accuracy = on-time hits divided by all scored targets plus extra notes. Hits beyond ±150 ms are unmatched.</p>`,
         );
       }
+      window.onkeyup = e => noteUp(e.code,e.timeStamp);
       window.onkeydown = (e) => {
         if (
           e.repeat ||
@@ -1954,9 +2204,10 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
       };
       window.onresize = () => {
         if (!page) score();
+        if (review) drawReplay();
       };
       document.onvisibilitychange = () => {
-        if (document.hidden) stop();
+        if (document.hidden) {stop();pauseReplay()}
       };
       function loadPattern(p) {
         stop();
@@ -2127,7 +2378,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         let a = D.history.filter((r) => !name || r.name === name);
         $("takes").innerHTML = !a.length
           ? '<div class="card pad">Complete a practice take to see your progress here.</div>'
-          : `<div class="card pad"><h2>Accuracy · last ${Math.min(a.length, 30)} takes</h2><div style="height:130px;display:flex;align-items:end;gap:6px;margin:20px 0">${map(a.slice(0, 30).reverse(), (r) => `<button style="max-width:65px;flex:1;min-width:3px;padding:0;background:#7656ed;height:${Math.max(3, parseInt(accuracy(r.all)))}%" title="${esc(r.name)} · ${accuracy(r.all)} · ${tempoRange(r)} BPM" onclick="details(${D.history.indexOf(r)})"></button>`)}</div>${row("<small>Oldest</small><small>Latest</small>", "space")}</div><div class="card section scroll"><table><tr><th>Date</th><th>Pattern</th><th>BPM</th><th>Accuracy</th><th>Avg. offset</th><th>Missed</th><th>Extra</th><th></th></tr>${map(a, (r) => `<tr><td>${new Date(r.date).toLocaleString()}</td><td>${esc(r.name)}</td><td>${tempoRange(r)}</td><td>${accuracy(r.all)}</td><td>${mean(r.all)}</td><td>${r.all.miss}</td><td>${r.all.extra}</td><td>${btn("activity", "Details", "details(" + D.history.indexOf(r) + ")", "ghost link")}</td></tr>`)}</table></div>`;
+          : `<div class="card pad"><h2>Accuracy · last ${Math.min(a.length, 30)} takes</h2><div style="height:130px;display:flex;align-items:end;gap:6px;margin:20px 0">${map(a.slice(0, 30).reverse(), (r) => `<button style="max-width:65px;flex:1;min-width:3px;padding:0;background:#7656ed;height:${Math.max(3, parseInt(accuracy(r.all)))}%" title="${esc(r.name)} · ${accuracy(r.all)} · ${tempoRange(r)} BPM" onclick="details(${D.history.indexOf(r)})"></button>`)}</div>${row("<small>Oldest</small><small>Latest</small>", "space")}</div><div class="card section scroll"><table><tr><th>Date</th><th>Pattern</th><th>BPM</th><th>Accuracy</th><th>Avg. offset</th><th>Missed</th><th>Extra</th><th></th></tr>${map(a, (r) => `<tr><td>${new Date(r.date).toLocaleString()}</td><td>${esc(r.name)}</td><td>${tempoRange(r)}</td><td>${accuracy(r.all)}</td><td>${mean(r.all)}</td><td>${r.all.miss}</td><td>${r.all.extra}</td><td><div class="row">${recentTakes.some(t=>t.id===r.replayId)?btn("headphones","Replay","openReplay("+r.replayId+")","ghost link"):""}${btn("activity", "Details", "details(" + D.history.indexOf(r) + ")", "ghost link")}</div></td></tr>`)}</table></div>`;
       }
       render();
     </script>
