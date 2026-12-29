@@ -229,6 +229,9 @@
       flex-wrap: wrap;
     }
     .transport .tempo {flex-basis: 80px; width: auto}
+    #autoTempo {font-size:13px; height:32px; padding:0 10px}
+    #autoTempo:disabled {opacity:1;cursor:default}
+    #autoTempo svg {width:16px}
     .repeatLead {display:flex; align-items:center; gap:5px; cursor:pointer; white-space:nowrap}
     .repeatLead input {margin:0; width:15px; height:15px}
     .repeatLead:has(:disabled) {opacity:.55;cursor:default}
@@ -954,6 +957,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         lib: [],
         history: [],
         bpm: 92,
+        ramp: {enabled:false, step:5, every:4, cap:160},
         lead: 1,
         repeatLead: false,
         loop: true,
@@ -1042,9 +1046,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (page) return page === 1 ? library() : progress();
         $("main").innerHTML =
           `<div class="row space title wrap"><div><div class="row"><h1>${esc(P.name)}</h1>${btn("chevron-down", "", "nav(1)", "tiny ghost", "Choose pattern")}</div><div class="row muted" style="margin-top:5px"><span class="tag">${esc(P.style)}</span>${P.b}/${P.d} · ${bars()} bar${bars() > 1 ? "s" : ""} · ${P.hands === "rl" ? "Both hands" : hand(P.hands) + " hand"}${P.swing !== 50 ? " · Swing " + P.swing + "%" : ""}</div></div><div class="row">${btn(edit ? "check" : "pencil", edit ? "Done" : "Edit pattern", "toggleEdit()", edit ? "on" : "")}${btn("bookmark", "Save", "savePattern()")}${btn("plus", "New", "newPattern()", "primary")}</div></div>
-<section class="card"><div class="row space scorebar"><div class="pill" id="state"></div><div id="pager" class="row"></div></div><div class="score" id="score"></div><div class="edit pad" id="editor" ${edit ? "" : "hidden"}></div><div class="transport row">
+<section class="card"><div class="row space wrap scorebar"><div class="pill" id="state"></div><div class="row wrap"><button id="autoTempo" onclick="tempoSetup()"></button><div id="pager" class="row"></div></div></div><div class="score" id="score"></div><div class="edit pad" id="editor" ${edit ? "" : "hidden"}></div><div class="transport row">
 ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<button id="play"')}${btn("headphones", "Listen", "start('listen')").replace("<button", '<button id="listen"')}<span class="divider"></span>
-<div class="row"><div class="group">${btn("minus", "", "tempo(D.bpm-1)", "", "Slower")}<input type="number" aria-label="Tempo" id="bpm" value="${D.bpm}" onchange="tempo(this.value)">${btn("plus", "", "tempo(D.bpm+1)", "", "Faster")}</div><small>BPM</small></div><input class="grow tempo" aria-label="Tempo slider" type="range" min="20" max="320" id="speed" value="${D.bpm}" oninput="tempo(this.value)"><span class="divider"></span><div class="row"><label>Lead-in</label>${sel(
+<div class="row"><div class="group">${btn("minus", "", "tempo((run?.bpm ?? D.bpm)-1)", "", "Slower")}<input type="number" aria-label="Tempo" id="bpm" value="${D.bpm}" onchange="tempo(this.value)">${btn("plus", "", "tempo((run?.bpm ?? D.bpm)+1)", "", "Faster")}</div><small>BPM</small></div><input class="grow tempo" aria-label="Tempo slider" type="range" min="20" max="320" id="speed" value="${D.bpm}" oninput="tempo(this.value)"><span class="divider"></span><div class="row"><label>Lead-in</label>${sel(
             arr(17, (i) => [i, i === 0 ? "None" : i + " bar" + (i === 1 ? "" : "s")]),
             D.lead,
             "D.lead=+this.value;save();leadControls()",
@@ -1058,7 +1062,83 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         feedback();
         statusView();
       }
+      function tempoLabel() {
+        const {enabled, step, every, cap} = D.ramp;
+        const active = enabled && D.loop && run?.mode !== "record";
+        const el = $("autoTempo");
+        el.className = active ? "on" : "ghost";
+        el.disabled = !!run;
+        el.innerHTML = I("timer") + (active
+          ? (run?.bpm ?? D.bpm) >= cap ? "Auto tempo · At limit" : `+${step} BPM every ${every} loop${every === 1 ? "" : "s"} · Max ${cap}`
+          : "Auto tempo");
+        el.title = "Auto tempo";
+        el.setAttribute("aria-label", "Auto tempo");
+      }
+      function tempoSetup() {
+        const {enabled,step,every,cap} = D.ramp;
+        dialog("Auto tempo", `
+          <p>Start at <b>${D.bpm} BPM</b> and gradually speed up in Practice or Listen. The new speed starts on the first reset beat if you repeat the lead-in.</p>
+          <div class="row wrap">
+            <label>Increase by (BPM)<input id="increase" type="number" min="1" max="300" value="${step}"></label>
+            <label>Every (loops)<input id="every" type="number" min="1" max="999" value="${every}"></label>
+            <label>Max BPM<input id="cap" type="number" min="${D.bpm}" max="320" value="${Math.max(D.bpm,cap)}"></label>
+          </div>
+          <p class="sub">Enabling auto tempo turns Loop on. At the limit, playback continues at that speed. Stopping restores the starting BPM.</p>` +
+          row((enabled ? btn("", "Turn off", "applyTempo(false)") : "") +
+              btn("check", enabled && D.loop ? "Apply" : "Enable auto tempo", "applyTempo(true)", "primary"),"wrap"));
+      }
+      function applyTempo(enabled) {
+        const step = num($("increase").value,1,300), every = num($("every").value,1,999);
+        const cap = num($("cap").value,D.bpm,320);
+        if (enabled && cap <= D.bpm) {
+          $("cap").setCustomValidity(D.bpm === 320 ? "Lower your starting tempo first." : "Choose a limit above the starting speed.");
+          $("cap").reportValidity();
+          $("cap").oninput = () => $("cap").setCustomValidity("");
+          return;
+        }
+        D.ramp = {enabled,step,every,cap};
+        if (enabled) D.loop = true;
+        save(); closeDialog(); render();
+      }
+      // Map absolute beats to audio times in both directions. Each tempo change
+      // starts at the end of a complete pass, before any reset bars.
+      function planTempo(R) {
+        const {enabled,step,every,cap} = D.ramp;
+        let section = {beat:0, time:R.t, bpm:D.bpm, q:R.q};
+        R.sections = [section];
+        R.startBpm = R.bpm = D.bpm;
+        if (!enabled || R.mode === "record") return;
+        while (section.bpm < cap) {
+          const beat = R.sections.length * every * R.cycle - (R.cycle - P.r.length);
+          const time = section.time + (beat - section.beat) * section.q;
+          const bpm = Math.min(cap,section.bpm + step);
+          section = {beat,time,bpm,q:60/bpm};
+          R.sections.push(section);
+        }
+      }
+      function sectionAt(R,key,value) {
+        let lo = 0, hi = R.sections.length;
+        while (lo + 1 < hi) {
+          const mid = (lo + hi) >> 1;
+          if (R.sections[mid][key] <= value) lo = mid;
+          else hi = mid;
+        }
+        return R.sections[lo];
+      }
+      function timeAt(R,beat) {
+        const s = sectionAt(R,"beat",beat);
+        return s.time + (beat - s.beat) * s.q;
+      }
+      function beatAt(R,time) {
+        const s = sectionAt(R,"time",time);
+        return s.beat + (time - s.time) / s.q;
+      }
+      function tempoRange(r) {
+        const bpm = r.startBpm ?? r.bpm;
+        return r.endBpm > bpm ? bpm + " → " + r.endBpm : bpm;
+      }
       function leadControls() {
+        tempoLabel();
         $("leadLength").disabled = !!run;
         $("repeatLead").disabled = !!run || !D.lead || !D.loop;
       }
@@ -1066,7 +1146,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         D.loop = !D.loop;
         leadControls();
         if (run && run.mode !== "record") {
-          const b = Math.max(0, Math.floor((clock() - run.t) / run.q));
+          const b = Math.max(0, Math.floor(beatAt(run,clock())));
           if (!D.loop && b % run.cycle >= P.r.length) return stop();
           run.limit = D.loop ? Infinity : Math.floor(b / run.cycle) * run.cycle + P.r.length;
           run.targets = run.targets.filter((a) => a.b < run.limit);
@@ -1077,6 +1157,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         if (run) stop();
         D.bpm = num(v, 20, 320);
         $("bpm").value = $("speed").value = D.bpm;
+        tempoLabel();
         save();
       }
       function toggleEdit() {
@@ -1587,6 +1668,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           placed: -1,
           done: 0,
         };
+        planTempo(run);
         bar = 0;
         score();
         statusView();
@@ -1614,11 +1696,10 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
       function tick() {
         let R = run;
         if (!R) return;
-        let { t, q } = R,
-          N = P.r.length,
+        let N = P.r.length,
           now = ctx.currentTime,
-          pos = (now - t) / q,
-          horizon = (now + 0.065 - t) / q,
+          pos = beatAt(R,now),
+          horizon = beatAt(R,now + 0.065),
           limit = R.limit;
         for (let b = Math.max(-R.leadBeats, Math.floor(pos - 0.1)); b <= horizon && b < limit; b++) {
           const counting = b < 0 || b % R.cycle >= N;
@@ -1628,12 +1709,12 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
               key = b + "-" + i + "-" + s.length;
             if (a > horizon || a < pos - 0.035 || R.scheduled.has(key)) continue;
             R.scheduled.add(key);
-            if (counting) tone(t + a * q, b % P.b === 0 ? 1550 : 1040, 0.25);
+            if (counting) tone(timeAt(R,a), b % P.b === 0 ? 1550 : 1040, 0.25);
             else if (+s[i] && D.enabled) {
               let bell = D.sound === "Bell",
                 wood = D.sound === "Wood";
               tone(
-                t + a * q,
+                timeAt(R,a),
                 (wood ? 800 : bell ? 1120 : 1750) * levels[s[i]].pitch,
                 D.vol * 0.003 * levels[s[i]].gain,
                 wood ? 0.052 : bell ? 0.19 : 0.029,
@@ -1644,13 +1725,14 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         }
         if (R.scheduled.size > 500)
           for (let k of R.scheduled) if (parseInt(k) < pos - 2) R.scheduled.delete(k);
-        while (R.placed + 1 <= horizon + 0.5 / q && R.placed + 1 < limit) {
+        const targetHorizon = beatAt(R, now + 0.565);
+        while (R.placed + 1 <= targetHorizon && R.placed + 1 < limit) {
           let b = ++R.placed;
           if (b % R.cycle >= N) continue;
           for (let h of hands()) {
             let s = P[h][b % R.cycle];
             for (let j = 0; j < s.length; j++)
-              if (+s[j]) R.targets.push({ h, b, j, time: t + (b + warp(j, s.length, P.swing)) * q });
+              if (+s[j]) R.targets.push({ h, b, j, time: timeAt(R,b + warp(j, s.length, P.swing)) });
           }
         }
         let heard = clock();
@@ -1663,7 +1745,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             record(a.h, "miss", null, a);
         }
         R.targets = R.targets.filter((a) => a.time > heard - 0.65);
-        if (heard >= t + limit * q + Math.max(0.18, D.offset / 1000 + 0.17)) stop();
+        if (heard >= timeAt(R,limit) + Math.max(0.18, D.offset / 1000 + 0.17)) stop();
       }
       // Consume each matching target once, separately for each hand.
       function hit(h, ms) {
@@ -1672,7 +1754,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         if (P.hands !== "rl") h = P.hands;
         let time = clock(ms) - D.offset / 1000;
         if (R.mode === "record") return capture(h, time);
-        if (time < R.t - 0.15 || time > R.t + R.limit * R.q + 0.15) return;
+        if (time < R.t - 0.15 || time > timeAt(R,R.limit) + 0.15) return;
         let a,
           dist = 0.15;
         for (let x of R.targets)
@@ -1681,7 +1763,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             dist = Math.abs(time - x.time);
           }
         // Keep the normal early/late window at the edges, but never score stray reset taps.
-        if (!a && (time < R.t || ((time - R.t) / R.q) % R.cycle >= P.r.length)) return;
+        if (!a && (time < R.t || beatAt(R,time) % R.cycle >= P.r.length)) return;
         if (!a) return record(h, "extra");
         let err = Math.round((time - a.time) * 1000);
         record(h, Math.abs(err) <= D.tol ? "ok" : err < 0 ? "early" : "late", err, a);
@@ -1704,6 +1786,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           R.marks.push({ e, h });
           if (R.marks.length > 22) R.marks.shift();
         }
+        R.lastKey = key;
         R.last =
           hand(h) +
           " · " +
@@ -1711,14 +1794,15 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           (e == null ? "" : " (" + (e > 0 ? "+" : "") + e + " ms)");
         feedback();
       }
+      const timingColors = {early:"#2464cd",ok:"#078365",late:"#c45a08",miss:"#cf325d",extra:"#cf325d"};
       function paint(a) {
         let g = $("note-" + a.h + "-" + (a.b % run.cycle) + "-" + a.j);
-        if (g) g.setAttribute("fill", a.key === "ok" ? "#059978" : a.key === "miss" ? "#db426a" : "#d18a20");
+        if (g) g.setAttribute("fill", timingColors[a.key]);
       }
       function frame() {
         let R = run;
         if (!R) return;
-        let pos = (clock() - R.t) / R.q,
+        let pos = beatAt(R,clock()),
           b = Math.floor(pos),
           N = P.r.length,
           index = b % R.cycle,
@@ -1726,6 +1810,13 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         if ((b !== R.b || !R.done) && b < R.limit) {
           R.b = b;
           R.done = 1;
+          const bpm = sectionAt(R,"beat",b).bpm;
+          if (bpm !== R.bpm) {
+            R.bpm = bpm;
+            $("bpm").value = $("speed").value = bpm;
+            tempoLabel();
+          }
+          if (!counting) R.endBpm = bpm;
           const count = b < 0 ? R.leadBeats + b : index - N;
           if (counting) {
             $("cursor").setAttribute("opacity", 0);
@@ -1784,6 +1875,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         cancelAnimationFrame(R.raf);
         master.disconnect();
         R.lit?.classList.remove("lit");
+        $("bpm").value = $("speed").value = D.bpm;
         if (R.mode === "record") {
           if (!R.count) {
             P = D.p = undoTake;
@@ -1806,12 +1898,14 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             name: P.name,
             date: Date.now(),
             bpm: D.bpm,
+            endBpm: R.endBpm || D.bpm,
             all: R.all,
             l: R.l,
             r: R.r,
             tol: D.tol,
             marks: R.marks,
             last: R.last,
+            lastKey: R.lastKey,
           };
           D.history.unshift(last);
           D.history.length = Math.min(500, D.history.length);
@@ -1832,13 +1926,13 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             ["On time", s.ok + " / " + total(s)],
           ],
           ([k, v]) => "<div><small>" + k + "</small><strong>" + v + "</strong></div>",
-        )}</div><div class="scale" style="background:linear-gradient(90deg,#faeddf ${50 - tol / 3}%,#d4f3e8 ${50 - tol / 3}% ${50 + tol / 3}%,#faeddf ${50 + tol / 3}%)">${map(R?.marks || [], ({ e, h }, i) => `<i class="mark" style="background:${color(h)};left:calc(${50 + e / 3}% - 3px);top:${h === "r" ? 6 : 19}px;opacity:${1 - (R.marks.length - i - 1) * 0.037}"></i>`)}</div>${row('<small>Early</small><small style="color:var(--t)">±' + tol + " ms</small><small>Late</small>", "space")}${row("<span>" + (R?.last || "Start playing to see your timing.") + "</span>" + (R ? btn("activity", "Details", "details()", "ghost link") : I("audio-lines")), "foot space")}`;
+        )}</div><div class="scale" style="background:linear-gradient(90deg,#dfebff ${50 - tol / 3}%,#d4f3e8 ${50 - tol / 3}% ${50 + tol / 3}%,#faeddf ${50 + tol / 3}%)">${map(R?.marks || [], ({ e, h }, i) => `<i class="mark" style="background:${timingColors[Math.abs(e)<=tol?"ok":e<0?"early":"late"]};left:calc(${50 + e / 3}% - 3px);top:${h === "r" ? 6 : 19}px;opacity:${1 - (R.marks.length - i - 1) * 0.037}"></i>`)}</div>${row('<small style="color:#2464cd">Early</small><small style="color:var(--t)">±' + tol + " ms</small><small style='color:#c45a08'>Late</small>", "space")}${row(`<span style="color:${timingColors[R?.lastKey] || "inherit"}">` + (R?.last || "Start playing to see your timing.") + "</span>" + (R ? btn("activity", "Details", "details()", "ghost link") : I("audio-lines")), "foot space")}`;
       }
       function details(i) {
         let R = i == null ? (run?.mode === "practice" ? run : last) : D.history[i];
         dialog(
           "Take breakdown",
-          `<p>${esc(R.name || P.name)} · ${R.bpm || D.bpm} BPM · ±${R.tol || D.tol} ms</p><div class="scroll"><table><tr><th></th><th>Left</th><th>Right</th><th>Total</th></tr>${map(["Accuracy", "On time", "Early", "Late", "Missed", "Extra", "Avg. offset", "Avg. absolute error"], (k, i) => "<tr><td>" + k + "</td>" + map([R.l, R.r, R.all], (s) => "<td>" + [accuracy(s), s.ok, s.early, s.late, s.miss, s.extra, mean(s), played(s) ? Math.round(s.abs / played(s)) + " ms" : "—"][i] + "</td>") + "</tr>")}</table></div><p class="sub">Accuracy = on-time hits divided by all scored targets plus extra notes. Hits beyond ±150 ms are unmatched.</p>`,
+          `<p>${esc(R.name || P.name)} · ${tempoRange(R)} BPM · ±${R.tol || D.tol} ms</p><div class="scroll"><table><tr><th></th><th>Left</th><th>Right</th><th>Total</th></tr>${map(["Accuracy", "On time", "Early", "Late", "Missed", "Extra", "Avg. offset", "Avg. absolute error"], (k, i) => `<tr><td style="color:${i===2?timingColors.early:i===3?timingColors.late:"inherit"}">` + k + "</td>" + map([R.l, R.r, R.all], (s) => "<td>" + [accuracy(s), s.ok, s.early, s.late, s.miss, s.extra, mean(s), played(s) ? Math.round(s.abs / played(s)) + " ms" : "—"][i] + "</td>") + "</tr>")}</table></div><p class="sub">Accuracy = on-time hits divided by all scored targets plus extra notes. Hits beyond ±150 ms are unmatched.</p>`,
         );
       }
       window.onkeydown = (e) => {
@@ -2033,7 +2127,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         let a = D.history.filter((r) => !name || r.name === name);
         $("takes").innerHTML = !a.length
           ? '<div class="card pad">Complete a practice take to see your progress here.</div>'
-          : `<div class="card pad"><h2>Accuracy · last ${Math.min(a.length, 30)} takes</h2><div style="height:130px;display:flex;align-items:end;gap:6px;margin:20px 0">${map(a.slice(0, 30).reverse(), (r) => `<button style="max-width:65px;flex:1;min-width:3px;padding:0;background:#7656ed;height:${Math.max(3, parseInt(accuracy(r.all)))}%" title="${esc(r.name)} · ${accuracy(r.all)} · ${r.bpm} BPM" onclick="details(${D.history.indexOf(r)})"></button>`)}</div>${row("<small>Oldest</small><small>Latest</small>", "space")}</div><div class="card section scroll"><table><tr><th>Date</th><th>Pattern</th><th>BPM</th><th>Accuracy</th><th>Avg. offset</th><th>Missed</th><th>Extra</th><th></th></tr>${map(a, (r) => `<tr><td>${new Date(r.date).toLocaleString()}</td><td>${esc(r.name)}</td><td>${r.bpm}</td><td>${accuracy(r.all)}</td><td>${mean(r.all)}</td><td>${r.all.miss}</td><td>${r.all.extra}</td><td>${btn("activity", "Details", "details(" + D.history.indexOf(r) + ")", "ghost link")}</td></tr>`)}</table></div>`;
+          : `<div class="card pad"><h2>Accuracy · last ${Math.min(a.length, 30)} takes</h2><div style="height:130px;display:flex;align-items:end;gap:6px;margin:20px 0">${map(a.slice(0, 30).reverse(), (r) => `<button style="max-width:65px;flex:1;min-width:3px;padding:0;background:#7656ed;height:${Math.max(3, parseInt(accuracy(r.all)))}%" title="${esc(r.name)} · ${accuracy(r.all)} · ${tempoRange(r)} BPM" onclick="details(${D.history.indexOf(r)})"></button>`)}</div>${row("<small>Oldest</small><small>Latest</small>", "space")}</div><div class="card section scroll"><table><tr><th>Date</th><th>Pattern</th><th>BPM</th><th>Accuracy</th><th>Avg. offset</th><th>Missed</th><th>Extra</th><th></th></tr>${map(a, (r) => `<tr><td>${new Date(r.date).toLocaleString()}</td><td>${esc(r.name)}</td><td>${tempoRange(r)}</td><td>${accuracy(r.all)}</td><td>${mean(r.all)}</td><td>${r.all.miss}</td><td>${r.all.extra}</td><td>${btn("activity", "Details", "details(" + D.history.indexOf(r) + ")", "ghost link")}</td></tr>`)}</table></div>`;
       }
       render();
     </script>

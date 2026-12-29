@@ -12,6 +12,14 @@
 
 For a break between passes, select a lead-in length, enable **Loop** and check **Repeat lead-in** before starting. Practice and Listen will repeat the same count-in between passes. Each reset shows the bar and beat, then restarts the custom click at its first step. There are no targets during the reset. Early and late hits can still match a target within 150 ms of the boundary. Leave the checkbox off for continuous looping.
 
+## Building speed
+
+Set your starting BPM, then open **Auto tempo** above the score. Choose the increase, how many complete loops to play at each speed and a maximum BPM. For example, start at 80 and increase by 5 every 3 loops up to 100. Loops 1–3 play at 80, loops 4–6 at 85 and so on. The last increase stops at the limit. Playback continues until you stop.
+
+Practice and Listen use this setting. With Repeat lead-in enabled, the reset clicks introduce the upcoming tempo. Stopping restores the initial speed. Progress shows the starting and final playing speeds for the take. Tap the tempo summary to change or disable it before the next take.
+
+Early notes are blue, on-time notes green, late notes orange and missed notes pink. On the timing display, the upper row shows right-hand hits and the lower row shows left-hand hits.
+
 ## Writing and recording
 
 Choose **New** for meter and length. **Edit pattern** shows the current bar. Change the divisions of individual beats for each hand or set the whole bar. When changing grid resolution, only notes that align with the new grid survive. Add or duplicate bars as needed.
