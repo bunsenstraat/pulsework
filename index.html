@@ -410,6 +410,42 @@
       justify-content: end;
       background: var(--v);
     }
+    #practicePart {
+      height: 30px;
+      padding: 0 7px;
+      color: var(--v);
+      font-size: 13px;
+      background: var(--l);
+      border-color: transparent;
+      opacity: 1;
+    }
+    #viewModes {
+      display: flex;
+      background: #f3f3f8;
+      border-radius: 9px;
+      padding: 3px;
+    }
+    #viewModes button {
+      font-size: 12px;
+      height: 27px;
+      padding: 0 9px;
+      border-radius: 7px;
+      color: var(--mut);
+    }
+    #viewModes [aria-pressed=true] {
+      color: var(--v);
+      background: white;
+      box-shadow: 0 1px 3px #28234519;
+    }
+    .handLane { margin-top: 14px; font-variant-numeric: tabular-nums }
+    .handLane + .handLane { padding-top: 13px; border-top: 1px solid var(--b) }
+    .handLane .scale {margin: 8px 0 5px; height: 23px}
+    .handLane .tag {padding: 3px 7px}
+    .handLane .recent {font-size: 12px; font-weight: 650}
+    .handLane b {font-size: 14px}
+    .handLane .summary {gap: 5px; font-size: 12px; color: var(--mut)}
+    .handLane .summary b {color:#29263d}
+    .handLane .summary span {white-space:nowrap}
     .metrics {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -977,6 +1013,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         lead: 1,
         repeatLead: false,
         arm: false,
+        splitFeedback: false,
         loop: true,
         split: 60,
         offset: 0,
@@ -999,6 +1036,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         bar = 0,
         run = null,
         last = null,
+        practicePart = "rl",
         midi = null,
         input = null,
         ctx,
@@ -1043,6 +1081,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function fit(s, n) {
         return arr(n, (i) => s[(i * s.length) / n] || "0").join("");
       }
+      // Practice focus is temporary. Keep the pattern and editor hand assignments intact.
+      const practiceHands = () => P.hands==="rl" ? practicePart : P.hands;
+      const soloLabel = part => part==="l" || part==="r" ? hand(part)+" only" : "";
+      function partControl() {
+        if (P.hands!=="rl") return hand(P.hands)+" hand";
+        if (edit) return "Both hands";
+        return sel([["rl","Both hands"],["r","Right only"],["l","Left only"]],practicePart,
+          "setPracticePart(this.value)","practicePart")
+          .replace("<select",'<select aria-label="Practice hand" title="Choose which hand to listen to and score"');
+      }
+      function setPracticePart(part) {
+        if (run) return;
+        practicePart=part;
+        last=null;
+        render();
+      }
+      function setFeedbackView(split) {
+        D.splitFeedback=split;
+        save();
+        feedback();
+      }
       function nav(i) {
         stop();
         page = i;
@@ -1062,7 +1121,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         midiStatus();
         if (page) return page === 1 ? library() : progress();
         $("main").innerHTML =
-          `<div class="row space title wrap"><div><div class="row"><h1>${esc(P.name)}</h1>${btn("chevron-down", "", "nav(1)", "tiny ghost", "Choose pattern")}</div><div class="row muted" style="margin-top:5px"><span class="tag">${esc(P.style)}</span>${P.b}/${P.d} · ${bars()} bar${bars() > 1 ? "s" : ""} · ${P.hands === "rl" ? "Both hands" : hand(P.hands) + " hand"}${P.swing !== 50 && (!P.feel || P.feel.grid==="manual") ? " · Swing " + P.swing + "%" : ""}</div></div><div class="row">${btn(edit ? "check" : "pencil", edit ? "Done" : "Edit pattern", "toggleEdit()", edit ? "on" : "")}${btn("bookmark", "Save", "savePattern()")}${btn("plus", "New", "newPattern()", "primary")}</div></div>
+          `<div class="row space title wrap"><div><div class="row"><h1>${esc(P.name)}</h1>${btn("chevron-down", "", "nav(1)", "tiny ghost", "Choose pattern")}</div><div class="row muted" style="margin-top:5px"><span class="tag">${esc(P.style)}</span>${P.b}/${P.d} · ${bars()} bar${bars() > 1 ? "s" : ""} · ${partControl()}${P.swing !== 50 && (!P.feel || P.feel.grid==="manual") ? " · Swing " + P.swing + "%" : ""}</div></div><div class="row">${btn(edit ? "check" : "pencil", edit ? "Done" : "Edit pattern", "toggleEdit()", edit ? "on" : "")}${btn("bookmark", "Save", "savePattern()")}${btn("plus", "New", "newPattern()", "primary")}</div></div>
 <section class="card"><div class="row space wrap scorebar"><div class="row wrap"><div class="pill" id="state"></div><div class="row" id="takeControls"></div></div><div class="row wrap"><button aria-label="Feel" id="feelButton" onclick="feelSetup()"></button><button id="autoTempo" onclick="tempoSetup()"></button><div id="pager" class="row"></div></div></div><div class="score" id="score"></div><div class="edit pad" id="editor" ${edit ? "" : "hidden"}></div><div class="transport row">
 ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<button id="play"')}${btn("headphones", "Listen", "start('listen')").replace("<button", '<button id="listen"')}<span class="divider"></span>
 <div class="row"><div class="group">${btn("minus", "", "tempo((run?.bpm ?? D.bpm)-1)", "", "Slower")}<input type="number" aria-label="Tempo" id="bpm" value="${D.bpm}" onchange="tempo(this.value)">${btn("plus", "", "tempo((run?.bpm ?? D.bpm)+1)", "", "Faster")}</div><small>BPM</small></div><input class="grow tempo" aria-label="Tempo slider" type="range" min="20" max="320" id="speed" value="${D.bpm}" oninput="tempo(this.value)"><span class="divider"></span><div class="row"><label>Lead-in</label>${sel(
@@ -1071,7 +1130,11 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             "D.lead=+this.value;save();leadControls()",
             "leadLength",
           )}</div>${btn("repeat", "Loop", "setLoop();this.classList.toggle('on',D.loop);save()", D.loop ? "on" : "")}<label class="repeatLead" title="Play the selected lead-in before each loop"><input type="checkbox" id="repeatLead" ${D.repeatLead ? "checked" : ""} onchange="D.repeatLead=this.checked;save()">Repeat lead-in</label></div></section>
-<div class="below"><section class="card pad" id="metro"></section><section class="card pad"><div class="row space"><h2 class="row">${I("activity")} Timing feedback</h2>${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div><div id="feedback"></div></section></div>
+<div class="below"><section class="card pad" id="metro"></section><section class="card pad"><div class="row space wrap"><h2 class="row">${I("activity")} Timing feedback</h2><div class="row">
+<div id="viewModes" role="group" aria-label="Timing display">
+<button class="ghost" id="combinedView" onclick="setFeedbackView(false)">Combined</button>
+<button class="ghost" id="splitView" onclick="setFeedbackView(true)">Split</button></div>
+${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><div id="feedback"></div></section></div>
 <div class="row space wrap muted sub"><div class="row wrap"><kbd>Space</kbd> Start / stop <kbd>F</kbd> Left hand <kbd>J</kbd> Right hand</div>${btn("circle-help", "How to practice", "help()", "ghost link")}</div>`;
         score();
         if (edit) editor();
@@ -1126,6 +1189,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
       function syncFeel(){
         if(!$("feelButton"))return;
         const f=run?.feel||cleanFeel(P.feel), bpm=run?.bpm||D.bpm;
+        if(!run && !edit && practiceHands()!=="rl" && !selectedHand(f,practiceHands())) f.placement="none";
         const pass=run?Math.floor(Math.max(0,run.b)/run.cycle)+(run.b%run.cycle>=P.r.length?1:0):0;
         const button=$("feelButton");
         button.disabled=!!run;
@@ -1353,7 +1417,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
       function help() {
         dialog(
           "Practice guide",
-          `<p>Connect a piano with MIDI or tap F and J. In two-hand mode notes below the split go left, the split and above go right. In single-hand mode any piano key works. Only attacks are scored.</p><p>Listen plays the target with a high right-hand and low left-hand sound. Start plays only the click. BPM counts the denominator unit. Lead-in always marks each beat, even with clicks muted. Enable Loop and Repeat lead-in before starting to count in again between passes. Reset taps are unscored except for notes within the timing window of a target.</p><p>Edit the grid to write notes. Set a different division on each beat with its number. Swing delays the midpoint of each beat for even divisions. Click swing is independent.</p><p>Feedback uses the nearest available target for that hand. Negative values are early. Accuracy includes misses and extra notes. Use wired audio and adjust input compensation in Settings if needed.</p><p>Changing tempo or editing the score stops a take. Click edits work during playback. Your draft, library and history stay in this browser.</p>`,
+          `<p>Connect a piano with MIDI or tap F and J. In two-hand mode notes below the split go left, the split and above go right. In single-hand mode any piano key works. Only attacks are scored.</p><p>Choose Right only or Left only below the title before starting a two-hand exercise. Use the usual side of the MIDI split or its F/J key. The dimmed hand is silent and ignored. The editor always works on the full pattern.</p><p>In Timing feedback, switch between Combined and Split at any time. Split keeps independent timing trails and results for each hand.</p><p>Listen plays the target with a high right-hand and low left-hand sound. Start plays only the click. BPM counts the denominator unit. Lead-in always marks each beat, even with clicks muted. Enable Loop and Repeat lead-in before starting to count in again between passes. Reset taps are unscored except for notes within the timing window of a target.</p><p>Edit the grid to write notes. Set a different division on each beat with its number. Swing delays the midpoint of each beat for even divisions. Click swing is independent.</p><p>Feedback uses the nearest available target for that hand. Negative values are early. Accuracy includes misses and extra notes. Use wired audio and adjust input compensation in Settings if needed.</p><p>Changing tempo or editing the score stops a take. Click edits work during playback. Your draft, library and history stay in this browser.</p>`,
         );
       }
       let layout = [];
@@ -1394,7 +1458,10 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           '" x="-11" y="6" rx="6" fill="#ede9ff"/><path stroke="#8262fb" stroke-width="2" d="M0 6V' +
           (H - 14) +
           '"/></g>';
+        const countingHands = edit ? hands() : [...(run?.parts || practiceHands())];
         hands().forEach((h, j) => {
+          const active=countingHands.includes(h);
+          svg+='<g data-hand="'+h+'" opacity="'+(active?1:.27)+'">';
           let y = 65 + j * 100;
           rect(0, y - 14, 38, 28, h === "r" ? "#eeeaff" : "#ddf5f0", 7);
           text(19, y + 5, h.toUpperCase() + "H", 13, color(h));
@@ -1417,11 +1484,11 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
               tuplet = base !== m;
             if (i % P.b === 0) {
               if (i) line(x, y - 18, x, y + 18, 1.3);
-              if (!j) text(x + 4, 16, 1 + beat / P.b, 12);
+              if (h===countingHands[0]) text(x + 4, 16, 1 + beat / P.b, 12);
             }
-            if (!j) {
-              let div = Math.max(...hands().map((k) => P[k][beat].length));
-              if (hands().some((k) => div % P[k][beat].length)) div = 1;
+            if (h===countingHands[0]) {
+              let div = Math.max(...countingHands.map((k) => P[k][beat].length));
+              if (countingHands.some((k) => div % P[k][beat].length)) div = 1;
               for (let z = 0; z < div; z++)
                 text(x + 13 + (w * z) / div, H - 11, sub(z, div, i % P.b), 12, z ? "#9393a7" : "#343449");
             }
@@ -1454,6 +1521,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           });
           line(W - 14, y - 18, W - 14, y + 18);
           line(W - 9, y - 18, W - 9, y + 18, 3);
+          svg+="</g>";
         });
         let rendered = Math.max(w, Math.round(W * (innerWidth < 761 ? 0.68 : 1)));
         el.innerHTML = `<svg class="staff" style="min-width:${rendered}px;height:${(H * rendered) / W}px" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
@@ -1500,7 +1568,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
                   ["l", "Left hand"],
                 ],
                 P.hands,
-                "P.hands=this.value;changed()",
+                "P.hands=this.value;practicePart='rl';changed()",
               ) +
               sel(
                 [[0, "Grid for this bar"], ...divs],
@@ -1822,7 +1890,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         if (!take?.notes.length) return;
         take.id = Date.now();
         take.name = P.name;
-        take.mode = R.mode === "record" ? "Editor" : "Practice";
+        take.mode = R.mode === "record" ? "Editor" : soloLabel(R.solo) || "Practice";
         take.tempo = tempoRange(R);
         const end = Math.min(clock(),timeAt(R,R.limit))-R.t;
         for (const n of R.held.values()) n.d = Math.max(.08,end-n.t);
@@ -1833,7 +1901,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         for (let b=0;b<R.limit && timeAt(R,b)-R.t<end-.001;b++) {
           const index = b % R.cycle;
           if (index >= P.r.length) continue;
-          for (const h of hands()) {
+          for (const h of R.parts) {
             const s = P[h][index];
             for (let i=0;i<s.length;i++) if (+s[i]) {
               const t = onset(R,b,h,i,s.length).time-R.t;
@@ -2056,8 +2124,9 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           edit = false;
           render();
         }
-        if (mode !== "record" && !hands().some((h) => P[h].some((s) => s.includes("1"))))
-          return say("Add a note first.");
+        const parts = mode==="record" ? P.hands : practiceHands();
+        if (mode !== "record" && ![...parts].some((h) => P[h].some((s) => s.includes("1"))))
+          return say(P.hands!==parts ? "No notes in that hand. Choose another part." : "Add a note first.");
         ctx ??= new AudioContext({ latencyHint: "interactive" });
         await ctx.resume();
         if (run || page) return;
@@ -2068,6 +2137,9 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           leadBeats = leadBars * P.b;
         run = {
           mode,
+          parts,
+          solo: parts!==P.hands ? parts : null,
+          lanes: {r:{marks:[]},l:{marks:[]}},
           q,
           leadBeats,
           take: mode === "record" || (mode === "practice" && D.arm) ? {notes:[],clicks:[],guide:[]} : null,
@@ -2091,6 +2163,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         };
         run.feel=cleanFeel(P.feel);
         if(mode==="record")run.feel.alternate=false;
+        if(run.solo && !selectedHand(run.feel,run.solo))run.feel.placement="none";
         run.tol=placing(run.feel)?run.feel.tolerance:D.tol;
         run.placement={};
         planTempo(run);
@@ -2106,6 +2179,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         leadControls();
         takeControls();
         let m = run?.mode;
+        if ($("practicePart")) $("practicePart").disabled=!!run;
         $("play").setAttribute("aria-label", m === "practice" || m === "record" ? "Stop" : "Start");
         $("listen").setAttribute("aria-label", m === "listen" ? "Stop" : "Listen");
         $("play").title = $("play").getAttribute("aria-label");
@@ -2157,7 +2231,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         while (R.placed + 1 <= targetHorizon && R.placed + 1 < limit) {
           let b = ++R.placed;
           if (b % R.cycle >= N) continue;
-          for (let h of hands()) {
+          for (let h of R.parts) {
             let s = P[h][b % R.cycle];
             for (let j = 0; j < s.length; j++)
               if (+s[j]) R.targets.push(onset(R,b,h,j,s.length));
@@ -2180,6 +2254,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         let R = run;
         if (!R || R.mode === "listen") return;
         if (P.hands !== "rl") h = P.hands;
+        if (!R.parts.includes(h)) return;
         let time = clock(ms) - D.offset / 1000;
         rememberHit(R,h,time,pitch,velocity,key);
         if (R.mode === "record") return capture(h, time);
@@ -2213,19 +2288,22 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         }
         if (e != null) {
           placementStats(R,h,e,a);
-          R.marks.push({ e, h });
-          if (R.marks.length > 22) R.marks.shift();
+          for (const trail of [R.marks,R.lanes[h].marks]) {
+            trail.push({e,h});
+            if (trail.length>22) trail.shift();
+          }
         }
         R.lastKey = key;
-        R.last =
-          hand(h) +
-          " · " +
+        let message =
           { ok: "On time", early: "Early", late: "Late", miss: "Missed", extra: "Extra note" }[key] +
           (e == null ? "" : " (" + (e > 0 ? "+" : "") + e + " ms)");
         if(e!=null && placing(R.feel)) {
           const raw=e+a.shift;
-          R.last=hand(h)+" · "+(raw>0?"+":"")+raw+" ms from grid · aim +"+a.shift+" ms";
+          message=(raw>0?"+":"")+raw+" ms from grid · aim +"+a.shift+" ms";
         }
+        R.last=hand(h)+" · "+message;
+        R.lanes[h].last=message;
+        R.lanes[h].key=key;
         feedback();
       }
       const timingColors = {early:"#2464cd",ok:"#078365",late:"#c45a08",miss:"#cf325d",extra:"#cf325d"};
@@ -2282,7 +2360,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           let { x, w } = layout[index - bar * P.b],
             f = pos - b,
             cur = $("cursor"),
-            sw = hands().some((h) => P[h][index].length % 2 === 0) ? gridSwing(R.feel,R.bpm) / 100 : 0.5,
+            sw = [...R.parts].some((h) => P[h][index].length % 2 === 0) ? gridSwing(R.feel,R.bpm) / 100 : 0.5,
             X = x + 13 + w * (f < sw ? (0.5 * f) / sw : 0.5 + (0.5 * (f - sw)) / (1 - sw));
           cur.setAttribute("opacity", 1);
           cur.setAttribute("transform", "translate(" + X + " 0)");
@@ -2336,6 +2414,8 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             bpm: D.bpm,
             endBpm: R.endBpm || D.bpm,
             replayId: R.take?.id,
+            solo: R.solo,
+            parts: R.parts,
             all: R.all,
             l: R.l,
             r: R.r,
@@ -2346,6 +2426,8 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             last: R.last,
             lastKey: R.lastKey,
           };
+          // Detailed live trails only need to survive switching views on this screen.
+          Object.defineProperty(last,"lanes",{value:R.lanes});
           D.history.unshift(last);
           D.history.length = Math.min(500, D.history.length);
           save();
@@ -2354,10 +2436,44 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         statusView();
         feedback();
       }
+      function timingScale(marks,tol,split=false) {
+        const points=map(marks,({e,h},i)=>{
+          const key=Math.abs(e)<=tol?"ok":e<0?"early":"late";
+          const y=split?8:h==="r"?6:19;
+          return `<i class="mark" title="${hand(h)} · ${e} ms" style="background:${timingColors[key]};left:calc(${50+e/3}% - 3px);top:${y}px;opacity:${1-(marks.length-i-1)*.037}"></i>`;
+        });
+        return `<div class="scale" style="background:linear-gradient(90deg,#dfebff ${50-tol/3}%,#d4f3e8 ${50-tol/3}% ${50+tol/3}%,#faeddf ${50+tol/3}%)">${points}</div>`;
+      }
+      const timingLabels=tol=>row(`<small style="color:#2464cd">Early</small><small style="color:var(--t)">±${tol} ms</small><small style="color:#c45a08">Late</small>`,"space");
+      function feedbackLane(R,h,tol) {
+        const s=R?.[h]||stats(), lane=R?.lanes?.[h];
+        const prompt = P.hands!=="rl" || practiceHands()==="rl" ? "Waiting for notes"
+          : h==="l" ? "Below MIDI "+D.split+" · F" : "MIDI "+D.split+" and up · J";
+        const latest=lane?.last||prompt;
+        const offset=mean(s);
+        const summary=`<span><b>${accuracy(s)}</b> accuracy</span>
+          <span><b>${parseInt(offset)>0?"+":""}${offset}</b> ${R?.feel && placing(R.feel)?"vs target":"avg."}</span>
+          <span><b>${s.ok}/${total(s)}</b> on time</span>`;
+        return `<div class="handLane" data-side="${h}">
+          <div class="row space wrap"><span class="tag" style="background:${h==="r"?"#eeeaff":"#ddf5f0"};color:${color(h)}">${hand(h)} hand</span>
+          <span class="recent" style="color:${timingColors[lane?.key]||"var(--mut)"}">${latest}</span></div>
+          ${timingScale(lane?.marks||[],tol,true)}
+          ${row(summary,"space summary wrap")}
+        </div>`;
+      }
       function feedback() {
-        let R = run?.mode === "practice" ? run : last,
-          s = R?.all || stats(),
-          tol = R?.tol || (P.feel && placing(P.feel)?P.feel.tolerance:D.tol);
+        const R=run?.mode==="practice"?run:last, s=R?.all||stats();
+        const parts=R?.parts || practiceHands(), f=R?.feel || cleanFeel(P.feel);
+        const tol=R?.tol || (placing(f)&&[...parts].some(h=>selectedHand(f,h))?f.tolerance:D.tol);
+        $("viewModes").hidden=parts!=="rl";
+        $("combinedView").setAttribute("aria-pressed",!D.splitFeedback);
+        $("splitView").setAttribute("aria-pressed",!!D.splitFeedback);
+        if (D.splitFeedback || parts!=="rl") {
+          $("feedback").innerHTML=map([...parts],h=>feedbackLane(R,h,tol))+
+            row(timingLabels(tol)+(R?btn("activity","Details","details()","ghost link"):""),"space foot")+
+            (R?.feel && placing(R.feel)?feelReport(R):"");
+          return;
+        }
         $("feedback").innerHTML = `<div class="metrics">${map(
           [
             ["Accuracy", accuracy(s)],
@@ -2365,14 +2481,14 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             ["On time", s.ok + " / " + total(s)],
           ],
           ([k, v]) => "<div><small>" + k + "</small><strong>" + v + "</strong></div>",
-        )}</div><div class="scale" style="background:linear-gradient(90deg,#dfebff ${50 - tol / 3}%,#d4f3e8 ${50 - tol / 3}% ${50 + tol / 3}%,#faeddf ${50 + tol / 3}%)">${map(R?.marks || [], ({ e, h }, i) => `<i class="mark" style="background:${timingColors[Math.abs(e)<=tol?"ok":e<0?"early":"late"]};left:calc(${50 + e / 3}% - 3px);top:${h === "r" ? 6 : 19}px;opacity:${1 - (R.marks.length - i - 1) * 0.037}"></i>`)}</div>${row('<small style="color:#2464cd">Early</small><small style="color:var(--t)">±' + tol + " ms</small><small style='color:#c45a08'>Late</small>", "space")}${row(`<span style="color:${timingColors[R?.lastKey] || "inherit"}">` + (R?.last || "Start playing to see your timing.") + "</span>" + (R ? btn("activity", "Details", "details()", "ghost link") : I("audio-lines")), "foot space")}`;
+        )}</div>${timingScale(R?.marks||[],tol)}${timingLabels(tol)}${row(`<span style="color:${timingColors[R?.lastKey] || "inherit"}">` + (R?.last || "Start playing to see your timing.") + "</span>" + (R ? btn("activity", "Details", "details()", "ghost link") : I("audio-lines")), "foot space")}`;
         if (R?.feel && placing(R.feel)) $("feedback").insertAdjacentHTML("beforeend",feelReport(R));
       }
       function details(i) {
         let R = i == null ? (run?.mode === "practice" ? run : last) : D.history[i];
         dialog(
           "Take breakdown",
-          `<p>${esc(R.name || P.name)} · ${tempoRange(R)} BPM · ±${R.tol || D.tol} ms</p>${feelReport(R)}<div class="scroll"><table><tr><th></th><th>Left</th><th>Right</th><th>Total</th></tr>${map(["Accuracy", "On time", "Early", "Late", "Missed", "Extra", "Avg. offset", "Avg. absolute error"], (k, i) => `<tr><td style="color:${i===2?timingColors.early:i===3?timingColors.late:"inherit"}">` + k + "</td>" + map([R.l, R.r, R.all], (s) => "<td>" + [accuracy(s), s.ok, s.early, s.late, s.miss, s.extra, mean(s), played(s) ? Math.round(s.abs / played(s)) + " ms" : "—"][i] + "</td>") + "</tr>")}</table></div><p class="sub">Accuracy = on-time hits divided by all scored targets plus extra notes. Hits beyond ±150 ms are unmatched.</p>`,
+          `<p>${esc(R.name || P.name)}${R.solo?" · "+soloLabel(R.solo):""} · ${tempoRange(R)} BPM · ±${R.tol || D.tol} ms</p>${feelReport(R)}<div class="scroll"><table><tr><th></th><th>Left</th><th>Right</th><th>Total</th></tr>${map(["Accuracy", "On time", "Early", "Late", "Missed", "Extra", "Avg. offset", "Avg. absolute error"], (k, i) => `<tr><td style="color:${i===2?timingColors.early:i===3?timingColors.late:"inherit"}">` + k + "</td>" + map([R.l, R.r, R.all], (s) => "<td>" + [accuracy(s), s.ok, s.early, s.late, s.miss, s.extra, mean(s), played(s) ? Math.round(s.abs / played(s)) + " ms" : "—"][i] + "</td>") + "</tr>")}</table></div><p class="sub">Accuracy = on-time hits divided by all scored targets plus extra notes. Hits beyond ±150 ms are unmatched.</p>`,
         );
       }
       window.onkeyup = e => noteUp(e.code,e.timeStamp);
@@ -2405,6 +2521,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         undoTake = null;
         let old = P.b;
         P = D.p = copy(p);
+        practicePart = "rl";
         if(P.feel?.alternate && placing(P.feel))D.loop=true;
         if (old !== P.b) D.metro = arr(P.b, (i) => (i ? "10" : "20"));
         bar = 0;
@@ -2570,7 +2687,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         let a = D.history.filter((r) => !name || r.name === name);
         $("takes").innerHTML = !a.length
           ? '<div class="card pad">Complete a practice take to see your progress here.</div>'
-          : `<div class="card pad"><h2>Accuracy · last ${Math.min(a.length, 30)} takes</h2><div style="height:130px;display:flex;align-items:end;gap:6px;margin:20px 0">${map(a.slice(0, 30).reverse(), (r) => `<button style="max-width:65px;flex:1;min-width:3px;padding:0;background:#7656ed;height:${Math.max(3, parseInt(accuracy(r.all)))}%" title="${esc(r.name)} · ${accuracy(r.all)} · ${tempoRange(r)} BPM" onclick="details(${D.history.indexOf(r)})"></button>`)}</div>${row("<small>Oldest</small><small>Latest</small>", "space")}</div><div class="card section scroll"><table><tr><th>Date</th><th>Pattern</th><th>BPM</th><th>Accuracy</th><th>Avg. offset</th><th>Missed</th><th>Extra</th><th></th></tr>${map(a, (r) => `<tr><td>${new Date(r.date).toLocaleString()}</td><td>${esc(r.name)}</td><td>${tempoRange(r)}</td><td>${accuracy(r.all)}</td><td>${mean(r.all)}</td><td>${r.all.miss}</td><td>${r.all.extra}</td><td><div class="row">${recentTakes.some(t=>t.id===r.replayId)?btn("headphones","Replay","openReplay("+r.replayId+")","ghost link"):""}${btn("activity", "Details", "details(" + D.history.indexOf(r) + ")", "ghost link")}</div></td></tr>`)}</table></div>`;
+          : `<div class="card pad"><h2>Accuracy · last ${Math.min(a.length, 30)} takes</h2><div style="height:130px;display:flex;align-items:end;gap:6px;margin:20px 0">${map(a.slice(0, 30).reverse(), (r) => `<button style="max-width:65px;flex:1;min-width:3px;padding:0;background:#7656ed;height:${Math.max(3, parseInt(accuracy(r.all)))}%" title="${esc(r.name)} · ${accuracy(r.all)} · ${tempoRange(r)} BPM" onclick="details(${D.history.indexOf(r)})"></button>`)}</div>${row("<small>Oldest</small><small>Latest</small>", "space")}</div><div class="card section scroll"><table><tr><th>Date</th><th>Pattern</th><th>BPM</th><th>Accuracy</th><th>Avg. offset</th><th>Missed</th><th>Extra</th><th></th></tr>${map(a, (r) => `<tr><td>${new Date(r.date).toLocaleString()}</td><td>${esc(r.name)}${r.solo?" · "+soloLabel(r.solo):""}</td><td>${tempoRange(r)}</td><td>${accuracy(r.all)}</td><td>${mean(r.all)}</td><td>${r.all.miss}</td><td>${r.all.extra}</td><td><div class="row">${recentTakes.some(t=>t.id===r.replayId)?btn("headphones","Replay","openReplay("+r.replayId+")","ghost link"):""}${btn("activity", "Details", "details(" + D.history.indexOf(r) + ")", "ghost link")}</div></td></tr>`)}</table></div>`;
       }
       render();
     </script>

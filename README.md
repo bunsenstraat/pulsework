@@ -20,6 +20,12 @@ Practice and Listen use this setting. With Repeat lead-in enabled, the reset cli
 
 Early notes are blue, on-time notes green, late notes orange and missed notes pink. On the timing display, the upper row shows right-hand hits and the lower row shows left-hand hits.
 
+## Hands and live feedback
+
+On a two-hand pattern, choose **Split** under Timing feedback to see independent right and left timing trails, latest results, accuracy, average offsets and on-time counts. Switch back to **Combined** during playback without losing your take. The browser remembers this display preference.
+
+To learn one part at a time, use **Both hands** below the pattern title to choose **Right only** or **Left only** before starting. Use the same MIDI split as when practicing both hands, or **J** for right and **F** for left. The other staff stays visible but dimmed. Listen, practice scoring and recorded practice takes use only your selected hand. Return to **Both hands** when ready. This choice leaves your stored pattern and editor unchanged and resets when you load another pattern.
+
 ## Writing and recording
 
 Choose **New** for meter and length. **Edit pattern** shows the current bar. Change the divisions of individual beats for each hand or set the whole bar. When changing grid resolution, only notes that align with the new grid survive. Add or duplicate bars as needed.
