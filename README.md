@@ -20,6 +20,14 @@ Practice and Listen use this setting. With Repeat lead-in enabled, the reset cli
 
 Early notes are blue, on-time notes green, late notes orange and missed notes pink. On the timing display, the upper row shows right-hand hits and the lower row shows left-hand hits.
 
+## Loop a passage
+
+1. While stopped, open **Region** beside **Loop**. Tap a bar label for a whole bar, or tap the first and last beats of a passage. The second beat you choose is included. For a single beat, tap once and apply. The numbered fields work across longer scores.
+2. Select **Apply region**. The shaded passage becomes the target for Practice and Listen. A label such as **1.4–2.2** means bar 1 beat 4 through bar 2 beat 2. Use the same button to change the selection. Turn Loop off to finish after one pass, or choose **Full pattern** to clear the selection.
+3. Give any region a name before applying it to keep several shortcuts. Save or update your library pattern to retain the named regions and active selection. Library export includes them.
+
+Each pass counts once toward Auto tempo and alternating feel exercises. Reset bars use the selected lead-in length. The custom click begins at the corresponding beat in the score and repeats from that position for each pass. Practice recordings and timing results cover only the selected passage. The pattern editor and its Record button still operate on the complete pattern.
+
 ## Hands and live feedback
 
 On a two-hand pattern, choose **Split** under Timing feedback to see independent right and left timing trails, latest results, accuracy, average offsets and on-time counts. Switch back to **Combined** during playback without losing your take. The browser remembers this display preference.

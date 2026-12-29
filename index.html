@@ -228,7 +228,23 @@
       gap: 15px;
       flex-wrap: wrap;
     }
-    .transport .tempo {flex-basis: 80px; width: auto}
+    .transport .tempo {flex-basis: 54px; width: auto}
+    .loopPair {display:flex; align-items:center}
+    .loopPair button {padding:0 10px}
+    .loopPair button:first-child {border-radius:9px 0 0 9px}
+    #regionButton {border-radius:0 9px 9px 0; border-left:1px solid #dcd7f0; font-size:13px}
+    #regionButton.on:disabled {opacity:1;cursor:default}
+    .rangeEndpoint {flex:1;background:#f7f6fc;padding:12px;border-radius:12px;min-width:0}
+    .rangeEndpoint .row {margin-top:8px;flex-wrap:wrap}
+    .rangeEndpoint label {min-width:65px}
+    .regionRow {gap:5px;margin:4px 0}
+    .regionRow button {min-width:35px;height:34px;padding:0 6px}
+    .regionRow .ghost {min-width:76px;color:var(--mut);font-size:13px}
+    .savedRange {justify-content:space-between;min-width:0}
+    .savedRange span {overflow:hidden;text-overflow:ellipsis}
+    .savedRange small {flex:none}
+    #regionName {min-width:0}
+    #regionList {max-height:160px;overflow:auto}
     #roll {width:100%;height:174px;background:#f8f8fc;display:block;border-radius:12px;cursor:crosshair}
     #needle {pointer-events:none;position:absolute;top:8px;bottom:8px;width:2px;background:#30274d}
     #rate {width:98px}
@@ -1129,7 +1145,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             D.lead,
             "D.lead=+this.value;save();leadControls()",
             "leadLength",
-          )}</div>${btn("repeat", "Loop", "setLoop();this.classList.toggle('on',D.loop);save()", D.loop ? "on" : "")}<label class="repeatLead" title="Play the selected lead-in before each loop"><input type="checkbox" id="repeatLead" ${D.repeatLead ? "checked" : ""} onchange="D.repeatLead=this.checked;save()">Repeat lead-in</label></div></section>
+          )}</div><div class="loopPair">${btn("repeat", "Loop", "setLoop();this.classList.toggle('on',D.loop);save()", D.loop ? "on" : "")}${regionButton()}</div><label class="repeatLead" title="Play the selected lead-in before each loop"><input type="checkbox" id="repeatLead" ${D.repeatLead ? "checked" : ""} onchange="D.repeatLead=this.checked;save()">Repeat lead-in</label></div></section>
 <div class="below"><section class="card pad" id="metro"></section><section class="card pad"><div class="row space wrap"><h2 class="row">${I("activity")} Timing feedback</h2><div class="row">
 <div id="viewModes" role="group" aria-label="Timing display">
 <button class="ghost" id="combinedView" onclick="setFeedbackView(false)">Combined</button>
@@ -1190,7 +1206,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         if(!$("feelButton"))return;
         const f=run?.feel||cleanFeel(P.feel), bpm=run?.bpm||D.bpm;
         if(!run && !edit && practiceHands()!=="rl" && !selectedHand(f,practiceHands())) f.placement="none";
-        const pass=run?Math.floor(Math.max(0,run.b)/run.cycle)+(run.b%run.cycle>=P.r.length?1:0):0;
+        const pass=run?Math.floor(Math.max(0,run.b)/run.cycle)+(run.b%run.cycle>=run.length?1:0):0;
         const button=$("feelButton");
         button.disabled=!!run;
         button.className=activeFeel(f)?"on":"ghost";
@@ -1358,7 +1374,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         R.startBpm = R.bpm = D.bpm;
         if (!enabled || R.mode === "record") return;
         while (section.bpm < cap) {
-          const beat = R.sections.length * every * R.cycle - (R.cycle - P.r.length);
+          const beat = R.sections.length * every * R.cycle - (R.cycle - R.length);
           const time = section.time + (beat - section.beat) * section.q;
           const bpm = Math.min(cap,section.bpm + step);
           section = {beat,time,bpm,q:60/bpm};
@@ -1391,13 +1407,141 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         $("leadLength").disabled = !!run;
         $("repeatLead").disabled = !!run || !D.lead || !D.loop;
       }
+      // The score uses absolute beat indices. A region includes start and excludes end.
+      const beatLabel = n => (Math.floor(n/P.b)+1)+"."+(n%P.b+1);
+      const regionText = r => {
+        if (!r) return "Full pattern";
+        const a = r.start, z = r.end-1;
+        if (a%P.b===0 && r.end%P.b===0)
+          return r.end-a===P.b ? "Bar "+(1+a/P.b) : "Bars "+(1+a/P.b)+"–"+r.end/P.b;
+        return a===z ? "Beat "+beatLabel(a) : beatLabel(a)+"–"+beatLabel(z);
+      };
+      function validRegion(r,length) {
+        if (!r || !Number.isInteger(r.start) || !Number.isInteger(r.end) ||
+            r.start<0 || r.end<=r.start || r.end>length) return null;
+        return {start:r.start,end:r.end,name:typeof r.name==="string" ? r.name.trim().slice(0,48) : ""};
+      }
+      function regionButton(){
+        const label=P.region?regionText(P.region):"Region";
+        return `<button id="regionButton" class="${P.region?"on":""}" aria-label="Loop region" onclick="regionSetup()" title="${esc(P.region?.name||"Choose a loop region")}">${label}</button>`;
+      }
+      let regionDraft, regionPage, waitingEnd;
+      function regionSetup(){
+        if(run)return;
+        regionDraft=copy(P.region||{start:0,end:P.r.length,name:""});
+        regionPage=Math.floor((P.region?regionDraft.start/P.b:bar)/6)*6;
+        waitingEnd=false;
+        const endpoint=(key,title)=>`<div class="rangeEndpoint">
+          <b>${title}</b><div class="row"><label>Bar<input id="${key}Bar" aria-label="${title} bar" type="number" min="1" max="${bars()}" onchange="readRegion('${key}')"></label>
+          <label>Beat${sel(arr(P.b,i=>i+1),1,"readRegion('"+key+"')",key+"Beat")}</label></div></div>`;
+        dialog("Loop region",`
+          <div class="row space"><b id="regionCaption"></b>${btn("","Full pattern","useRegion(null)","ghost link")}</div>
+          <div class="row">${endpoint("from","Start")}${endpoint("to","End")}</div>
+          <div id="beatPicker"></div>
+          <small id="regionHelp"></small>
+          <div class="row"><input id="regionName" class="grow" maxlength="48" aria-label="Region name" placeholder="Region name (optional)" oninput="regionDraft.name=this.value">
+          ${btn("repeat","Apply region","useRegion(regionDraft)","primary")}</div>
+          <p class="sub">Both endpoints are included. Give the region a name to keep it with this pattern. Save the pattern to update your library.</p>
+          <div id="regionList"></div>`);
+        $("regionName").value=regionDraft.name;
+        $("fromBeat").setAttribute("aria-label","Start beat");
+        $("toBeat").setAttribute("aria-label","End beat");
+        drawRegion();
+        listRegions();
+      }
+      function listRegions(){
+        const list=P.regions||[];
+        $("regionList").hidden=!list.length;
+        $("regionList").innerHTML="<h3>Saved regions</h3>"+map(list,(r,i)=>
+          `<div class="row" style="margin-top:7px"><button class="grow savedRange" onclick="useRegion(P.regions[${i}])"><span>${esc(r.name)}</span><small>${regionText(r)}</small></button>
+          ${btn("trash-2","","removeRegion("+i+")","tiny ghost","Remove region")}</div>`);
+      }
+      function removeRegion(i){
+        const r=P.regions[i];
+        if(!confirm("Remove “"+r.name+"” from this pattern?"))return;
+        if(P.region?.name===r.name) P.region.name="";
+        if(regionDraft.name===r.name) regionDraft.name=$("regionName").value="";
+        P.regions.splice(i,1);
+        save();listRegions();drawRegion();
+      }
+      // Editing the current range starts a new selection, keeping named regions intact.
+      function beginRegionEdit(){
+        if (P.region?.name && regionDraft.name===P.region.name)
+          $("regionName").value=regionDraft.name="";
+      }
+      function readRegion(side) {
+        beginRegionEdit();
+        const value=(num($(side+"Bar").value,1,bars())-1)*P.b + Number($(side+"Beat").value)-1;
+        const d=regionDraft;
+        if(side==="from"){ d.start=value; d.end=Math.max(value+1,d.end); }
+        else { d.end=value+1; d.start=Math.min(value,d.start); }
+        regionPage=Math.floor(value/P.b/6)*6;
+        waitingEnd=false;drawRegion();
+      }
+      function selectBeat(n){
+        beginRegionEdit();
+        const d=regionDraft;
+        if(!waitingEnd){d.start=n; d.end=n+1;}
+        else {d.end=Math.max(d.start,n)+1; d.start=Math.min(d.start,n);}
+        waitingEnd=!waitingEnd;
+        drawRegion();
+      }
+      function drawRegion(){
+        const d=regionDraft;
+        for(const [key,n] of [["from",d.start],["to",d.end-1]]){
+          $(key+"Bar").value=1+Math.floor(n/P.b);
+          $(key+"Beat").value=1+n%P.b;
+        }
+        $("regionCaption").textContent=regionText(d)+" · "+(d.end-d.start)+" beat"+(d.end-d.start===1?"":"s");
+        const pane=$("beatPicker"),scroll=pane.firstChild?.scrollLeft||0;
+        const lastBar=Math.min(bars(),regionPage+6);
+        pane.innerHTML='<div style="overflow:auto">'+map(arr(lastBar-regionPage,i=>regionPage+i),i=>
+          `<div class="row regionRow"><button class="ghost" title="Select bar ${i+1}" onclick="beginRegionEdit();regionDraft.start=${i*P.b};regionDraft.end=${(i+1)*P.b};waitingEnd=false;drawRegion()">Bar ${i+1}</button>`+
+          map(arr(P.b,j=>i*P.b+j),n=>{
+            const inside=n>=d.start&&n<d.end, edge=n===d.start||n===d.end-1;
+            return `<button class="grow ${edge?"primary":inside?"on":""}" aria-label="Bar ${i+1} beat ${1+n%P.b}" aria-pressed="${inside}" onclick="selectBeat(${n})">${1+n%P.b}</button>`;
+          })+"</div>")+"</div>";
+        if(bars()>6) pane.innerHTML+=row(
+          btn("chevron-left","","regionPage=Math.max(0,regionPage-6);drawRegion()","tiny ghost","Earlier bars")+
+          `<small>Bars ${regionPage+1}–${lastBar} of ${bars()}</small>`+
+          btn("chevron-right","","if(regionPage+6<bars())regionPage+=6;drawRegion()","tiny ghost","Later bars"),"space");
+        pane.firstChild.scrollLeft=scroll;
+        $("regionHelp").textContent=waitingEnd?"Choose the last beat, or apply this single beat.":"Tap the first and last beats, or a bar label for a whole bar.";
+      }
+      function useRegion(d){
+        const entry=validRegion(d,P.r.length);
+        if(entry){
+          if(entry.name){
+            const old=P.regions?.find(r=>r.name===entry.name);
+            if(old && (old.start!==entry.start || old.end!==entry.end) &&
+               !confirm("Update the saved region “"+entry.name+"” to "+regionText(entry)+"?"))return;
+            const rest=(P.regions||[]).filter(r=>r.name!==entry.name);
+            P.regions=[copy(entry),...rest];
+          }
+          P.region=entry;D.loop=true;
+        }else delete P.region;
+        bar=entry?Math.floor(entry.start/P.b):0;
+        edit=false;last=null;
+        closeDialog();save();render();
+      }
+      // Track the original notes as bars are inserted or removed in the editor.
+      function shiftRegions(at,delta){
+        function shift(r){
+          if(!r)return null;
+          const move=(n,end)=>delta>0 ? n+(n>at||(!end&&n===at)?delta:0)
+            : n<=at?n:Math.max(at,n+delta);
+          return validRegion({...r,start:move(r.start,false),end:move(r.end,true)},P.r.length);
+        }
+        if(P.regions) P.regions=P.regions.map(shift).filter(Boolean);
+        if(P.region) P.region=shift(P.region);
+      }
       function setLoop() {
         D.loop = !D.loop;
         leadControls();
         if (run && run.mode !== "record") {
           const b = Math.max(0, Math.floor(beatAt(run,clock())));
-          if (!D.loop && b % run.cycle >= P.r.length) return stop();
-          run.limit = D.loop ? Infinity : Math.floor(b / run.cycle) * run.cycle + P.r.length;
+          if (!D.loop && b % run.cycle >= run.length) return stop();
+          run.limit = D.loop ? Infinity : Math.floor(b / run.cycle) * run.cycle + run.length;
           run.targets = run.targets.filter((a) => a.b < run.limit);
           run.placed = Math.min(run.placed, run.limit - 1);
         }
@@ -1417,10 +1561,11 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       function help() {
         dialog(
           "Practice guide",
-          `<p>Connect a piano with MIDI or tap F and J. In two-hand mode notes below the split go left, the split and above go right. In single-hand mode any piano key works. Only attacks are scored.</p><p>Choose Right only or Left only below the title before starting a two-hand exercise. Use the usual side of the MIDI split or its F/J key. The dimmed hand is silent and ignored. The editor always works on the full pattern.</p><p>In Timing feedback, switch between Combined and Split at any time. Split keeps independent timing trails and results for each hand.</p><p>Listen plays the target with a high right-hand and low left-hand sound. Start plays only the click. BPM counts the denominator unit. Lead-in always marks each beat, even with clicks muted. Enable Loop and Repeat lead-in before starting to count in again between passes. Reset taps are unscored except for notes within the timing window of a target.</p><p>Edit the grid to write notes. Set a different division on each beat with its number. Swing delays the midpoint of each beat for even divisions. Click swing is independent.</p><p>Feedback uses the nearest available target for that hand. Negative values are early. Accuracy includes misses and extra notes. Use wired audio and adjust input compensation in Settings if needed.</p><p>Changing tempo or editing the score stops a take. Click edits work during playback. Your draft, library and history stay in this browser.</p>`,
+          `<p>Connect a piano with MIDI or tap F and J. In two-hand mode notes below the split go left, the split and above go right. In single-hand mode any piano key works. Only attacks are scored.</p><p>Choose Right only or Left only below the title before starting a two-hand exercise. Use the usual side of the MIDI split or its F/J key. The dimmed hand is silent and ignored. The editor always works on the full pattern.</p><p>In Timing feedback, switch between Combined and Split at any time. Split keeps independent timing trails and results for each hand.</p><p>Listen plays the target with a high right-hand and low left-hand sound. Start plays only the click. BPM counts the denominator unit. Lead-in always marks each beat, even with clicks muted. Enable Loop and Repeat lead-in before starting to count in again between passes. Reset taps are unscored except for notes within the timing window of a target.</p><p>Region selects a passage for Practice and Listen. Pick its first and last beats or tap a whole bar. Turn Loop off for one pass. Full pattern clears the selection. Editor recording always uses the complete pattern.</p><p>Edit the grid to write notes. Set a different division on each beat with its number. Swing delays the midpoint of each beat for even divisions. Click swing is independent.</p><p>Feedback uses the nearest available target for that hand. Negative values are early. Accuracy includes misses and extra notes. Use wired audio and adjust input compensation in Settings if needed.</p><p>Changing tempo or editing the score stops a take. Click edits work during playback. Your draft, library and history stay in this browser.</p>`,
         );
       }
       let layout = [];
+      if (P.region) bar=Math.floor(P.region.start/P.b);
       function goBar(v) {
         if (run) stop();
         bar = clamp(v, 0, bars() - 1);
@@ -1452,6 +1597,19 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           rect = (x, y, w, h, c, r = 0) =>
             (svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`),
           glyph = (x, y, code) => text(x, y, String.fromCharCode(code), 36, "#222338", true);
+        const highlighted=run ? run.region : P.region;
+        if(highlighted) {
+          const left=Math.max(0,highlighted.start-from), right=Math.min(n,highlighted.end-from);
+          if(left<right) {
+            const startX=layout[left].x, endX=layout[right-1].x+layout[right-1].w;
+            svg+='<g id="selection">';
+            rect(startX,20,endX-startX,H-23,"#f5f2ff",5);
+            rect(startX,19,endX-startX,2.5,"#967ff0");
+            if(from+left===highlighted.start)rect(startX,15,4,12,"#6746df",2);
+            if(from+right===highlighted.end)rect(endX-4,15,4,12,"#6746df",2);
+            svg+="</g>";
+          }
+        }
         svg +=
           '<g id="cursor" opacity="0"><rect width="23" height="' +
           (H - 20) +
@@ -1547,12 +1705,14 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       }
       function duplicate() {
         for (let h of "rl") P[h].splice((bar + 1) * P.b, 0, ...P[h].slice(bar * P.b, (bar + 1) * P.b));
+        shiftRegions((bar+1)*P.b,P.b);
         bar++;
         changed();
       }
       function removeBar() {
         if (bars() === 1) return;
         for (let h of "rl") P[h].splice(bar * P.b, P.b);
+        shiftRegions(bar*P.b,-P.b);
         bar = Math.min(bar, bars() - 1);
         changed();
       }
@@ -1601,7 +1761,9 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       }
       function clickIndex(R, b) {
         // Continuous loops preserve polyrhythms. After a reset, start the click from beat one.
-        return (R.cycle === P.r.length ? b : b % R.cycle) % D.metro.length;
+        // A selected passage repeats with the metronome phase of its first score beat.
+        if (R.region) return (R.first + b % R.cycle) % D.metro.length;
+        return (R.cycle === R.length ? b : b % R.cycle) % D.metro.length;
       }
       // Preserve the saved IDs, gain and tuning of the original click and accent.
       const levels = [
@@ -1889,7 +2051,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         const take = R.take;
         if (!take?.notes.length) return;
         take.id = Date.now();
-        take.name = P.name;
+        take.name = P.name+(R.region?" · "+regionText(R.region):"");
         take.mode = R.mode === "record" ? "Editor" : soloLabel(R.solo) || "Practice";
         take.tempo = tempoRange(R);
         const end = Math.min(clock(),timeAt(R,R.limit))-R.t;
@@ -1899,8 +2061,8 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         take.clicks = take.clicks.filter(c=>c.t<end-.001);
         // In the editor the comparison is the resulting grid, including overdubs.
         for (let b=0;b<R.limit && timeAt(R,b)-R.t<end-.001;b++) {
-          const index = b % R.cycle;
-          if (index >= P.r.length) continue;
+          const index = R.first + b % R.cycle;
+          if (index >= R.first+R.length) continue;
           for (const h of R.parts) {
             const s = P[h][index];
             for (let i=0;i<s.length;i++) if (+s[i]) {
@@ -2125,8 +2287,11 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           render();
         }
         const parts = mode==="record" ? P.hands : practiceHands();
-        if (mode !== "record" && ![...parts].some((h) => P[h].some((s) => s.includes("1"))))
-          return say(P.hands!==parts ? "No notes in that hand. Choose another part." : "Add a note first.");
+        const region=mode==="record"?null:validRegion(P.region,P.r.length);
+        const first=region?.start??0, length=(region?.end??P.r.length)-first;
+        if (mode !== "record" && ![...parts].some((h) => P[h].slice(first,first+length).some((s) => s.includes("1"))))
+          return say(region ? "No notes here for the selected hands. Change region or hand." :
+            P.hands!==parts ? "No notes in that hand. Choose another part." : "Add a note first.");
         ctx ??= new AudioContext({ latencyHint: "interactive" });
         await ctx.resume();
         if (run || page) return;
@@ -2138,6 +2303,8 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         run = {
           mode,
           parts,
+          // Transport beats are relative to the passage. Offset only at score lookups.
+          first, length, region,
           solo: parts!==P.hands ? parts : null,
           lanes: {r:{marks:[]},l:{marks:[]}},
           q,
@@ -2145,8 +2312,8 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           take: mode === "record" || (mode === "practice" && D.arm) ? {notes:[],clicks:[],guide:[]} : null,
           held: new Map(),
           // Absolute beat numbers include reset bars. Score indices only cover the playing part.
-          cycle: P.r.length + (D.repeatLead && mode !== "record" ? leadBeats : 0),
-          limit: D.loop && mode !== "record" ? Infinity : P.r.length,
+          cycle: length + (D.repeatLead && mode !== "record" ? leadBeats : 0),
+          limit: D.loop && mode !== "record" ? Infinity : length,
           count: 0,
           t: ctx.currentTime + 0.16 + leadBeats * q,
           b: -leadBeats,
@@ -2167,7 +2334,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         run.tol=placing(run.feel)?run.feel.tolerance:D.tol;
         run.placement={};
         planTempo(run);
-        bar = 0;
+        bar = Math.floor(first/P.b);
         score();
         statusView();
         feedback();
@@ -2180,6 +2347,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         takeControls();
         let m = run?.mode;
         if ($("practicePart")) $("practicePart").disabled=!!run;
+        $("regionButton").disabled=!!run;
         $("play").setAttribute("aria-label", m === "practice" || m === "record" ? "Stop" : "Start");
         $("listen").setAttribute("aria-label", m === "listen" ? "Stop" : "Listen");
         $("play").title = $("play").getAttribute("aria-label");
@@ -2196,7 +2364,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       function tick() {
         let R = run;
         if (!R) return;
-        let N = P.r.length,
+        let N = R.length,
           now = ctx.currentTime,
           pos = beatAt(R,now),
           horizon = beatAt(R,now + 0.065),
@@ -2211,7 +2379,8 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
             R.scheduled.add(key);
             const clickTime=timeAt(R,a);
             if (counting) {
-              const f=b%P.b===0?1550:1040;
+              const countBeat=b<0?b+R.leadBeats:b%R.cycle-N;
+              const f=countBeat%P.b===0?1550:1040;
               tone(clickTime,f,.25);
               if(b>=0) R.take?.clicks.push({t:clickTime-R.t,f,g:.25,d:.055,type:"sine"});
             }
@@ -2232,7 +2401,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           let b = ++R.placed;
           if (b % R.cycle >= N) continue;
           for (let h of R.parts) {
-            let s = P[h][b % R.cycle];
+            let s = P[h][R.first + b % R.cycle];
             for (let j = 0; j < s.length; j++)
               if (+s[j]) R.targets.push(onset(R,b,h,j,s.length));
           }
@@ -2267,7 +2436,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
             dist = Math.abs(time - x.time);
           }
         // Keep the normal early/late window at the edges, but never score stray reset taps.
-        if (!a && (time < R.t || beatAt(R,time) % R.cycle >= P.r.length)) return;
+        if (!a && (time < R.t || beatAt(R,time) % R.cycle >= R.length)) return;
         if (!a) return record(h, "extra");
         let err = Math.round((time - a.time) * 1000);
         record(h, Math.abs(err) <= R.tol ? "ok" : err < 0 ? "early" : "late", err, a);
@@ -2308,7 +2477,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       }
       const timingColors = {early:"#2464cd",ok:"#078365",late:"#c45a08",miss:"#cf325d",extra:"#cf325d"};
       function paint(a) {
-        let g = $("note-" + a.h + "-" + (a.b % run.cycle) + "-" + a.j);
+        let g = $("note-" + a.h + "-" + (run.first + a.b % run.cycle) + "-" + a.j);
         if (g) g.setAttribute("fill", timingColors[a.key]);
       }
       function frame() {
@@ -2316,9 +2485,10 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         if (!R) return;
         let pos = beatAt(R,clock()),
           b = Math.floor(pos),
-          N = P.r.length,
-          index = b % R.cycle,
-          counting = b < 0 || index >= N;
+          N = R.length,
+          local = b % R.cycle,
+          index = R.first + local,
+          counting = b < 0 || local >= N;
         if ((b !== R.b || !R.done) && b < R.limit) {
           R.b = b;
           R.done = 1;
@@ -2329,8 +2499,8 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
             tempoLabel();
           }
           if (!counting) R.endBpm = bpm;
-          if (index===0 || index===N) syncFeel();
-          const count = b < 0 ? R.leadBeats + b : index - N;
+          if (local===0 || local===N) syncFeel();
+          const count = b < 0 ? R.leadBeats + b : local - N;
           if (counting) {
             $("cursor").setAttribute("opacity", 0);
             R.lit?.classList.remove("lit");
@@ -2344,12 +2514,13 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
               : (R.mode === "listen" ? "Listening" : R.mode === "record" ? "Recording" : "Practicing") +
                 " · Loop " +
                 (1 + Math.floor(b / R.cycle)) +
+                (R.region ? " · Bar "+(1+Math.floor(index/P.b)) : "")+
                 " · Beat " +
-                ((b % P.b) + 1);
+                ((index % P.b) + 1);
           if (
             !counting &&
             b < R.limit &&
-            (index < bar * P.b || index >= bar * P.b + layout.length || index === 0)
+            (index < bar * P.b || index >= bar * P.b + layout.length || local === 0)
           ) {
             bar = Math.floor(index / P.b);
             score();
@@ -2415,6 +2586,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
             endBpm: R.endBpm || D.bpm,
             replayId: R.take?.id,
             solo: R.solo,
+            range: R.region ? regionText(R.region) : undefined,
             parts: R.parts,
             all: R.all,
             l: R.l,
@@ -2488,7 +2660,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         let R = i == null ? (run?.mode === "practice" ? run : last) : D.history[i];
         dialog(
           "Take breakdown",
-          `<p>${esc(R.name || P.name)}${R.solo?" · "+soloLabel(R.solo):""} · ${tempoRange(R)} BPM · ±${R.tol || D.tol} ms</p>${feelReport(R)}<div class="scroll"><table><tr><th></th><th>Left</th><th>Right</th><th>Total</th></tr>${map(["Accuracy", "On time", "Early", "Late", "Missed", "Extra", "Avg. offset", "Avg. absolute error"], (k, i) => `<tr><td style="color:${i===2?timingColors.early:i===3?timingColors.late:"inherit"}">` + k + "</td>" + map([R.l, R.r, R.all], (s) => "<td>" + [accuracy(s), s.ok, s.early, s.late, s.miss, s.extra, mean(s), played(s) ? Math.round(s.abs / played(s)) + " ms" : "—"][i] + "</td>") + "</tr>")}</table></div><p class="sub">Accuracy = on-time hits divided by all scored targets plus extra notes. Hits beyond ±150 ms are unmatched.</p>`,
+          `<p>${esc(R.name || P.name)}${R.solo?" · "+soloLabel(R.solo):""}${R.range?" · "+esc(R.range):R.region?" · "+regionText(R.region):""} · ${tempoRange(R)} BPM · ±${R.tol || D.tol} ms</p>${feelReport(R)}<div class="scroll"><table><tr><th></th><th>Left</th><th>Right</th><th>Total</th></tr>${map(["Accuracy", "On time", "Early", "Late", "Missed", "Extra", "Avg. offset", "Avg. absolute error"], (k, i) => `<tr><td style="color:${i===2?timingColors.early:i===3?timingColors.late:"inherit"}">` + k + "</td>" + map([R.l, R.r, R.all], (s) => "<td>" + [accuracy(s), s.ok, s.early, s.late, s.miss, s.extra, mean(s), played(s) ? Math.round(s.abs / played(s)) + " ms" : "—"][i] + "</td>") + "</tr>")}</table></div><p class="sub">Accuracy = on-time hits divided by all scored targets plus extra notes. Hits beyond ±150 ms are unmatched.</p>`,
         );
       }
       window.onkeyup = e => noteUp(e.code,e.timeStamp);
@@ -2524,7 +2696,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         practicePart = "rl";
         if(P.feel?.alternate && placing(P.feel))D.loop=true;
         if (old !== P.b) D.metro = arr(P.b, (i) => (i ? "10" : "20"));
-        bar = 0;
+        bar = P.region?Math.floor(P.region.start/P.b):0;
         last = null;
         page = 0;
         edit = false;
@@ -2639,7 +2811,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       $("file").onchange = async (e) => {
         try {
           let a = JSON.parse(await e.target.files[0].text());
-          let added = a.map(({ name, style, r, l, b, d, swing, hands, feel }) => {
+          let added = a.map(({ name, style, r, l, b, d, swing, hands, feel, region, regions }) => {
             if (
               typeof name !== "string" ||
               typeof style !== "string" ||
@@ -2659,7 +2831,10 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
               ![...r, ...l].every((s) => typeof s === "string" && /^[01]{1,32}$/.test(s))
             )
               throw Error();
-            return { name, style, r, l, b, d, swing, hands, feel:feel?cleanFeel(feel):undefined, id: crypto.randomUUID() };
+            return { name, style, r, l, b, d, swing, hands, feel:feel?cleanFeel(feel):undefined,
+              region:validRegion(region,r.length),
+              regions:Array.isArray(regions)?regions.map(v=>validRegion(v,r.length)).filter(v=>v?.name):[],
+              id: crypto.randomUUID() };
           });
           D.lib = added.concat(D.lib);
           save();
@@ -2687,7 +2862,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         let a = D.history.filter((r) => !name || r.name === name);
         $("takes").innerHTML = !a.length
           ? '<div class="card pad">Complete a practice take to see your progress here.</div>'
-          : `<div class="card pad"><h2>Accuracy · last ${Math.min(a.length, 30)} takes</h2><div style="height:130px;display:flex;align-items:end;gap:6px;margin:20px 0">${map(a.slice(0, 30).reverse(), (r) => `<button style="max-width:65px;flex:1;min-width:3px;padding:0;background:#7656ed;height:${Math.max(3, parseInt(accuracy(r.all)))}%" title="${esc(r.name)} · ${accuracy(r.all)} · ${tempoRange(r)} BPM" onclick="details(${D.history.indexOf(r)})"></button>`)}</div>${row("<small>Oldest</small><small>Latest</small>", "space")}</div><div class="card section scroll"><table><tr><th>Date</th><th>Pattern</th><th>BPM</th><th>Accuracy</th><th>Avg. offset</th><th>Missed</th><th>Extra</th><th></th></tr>${map(a, (r) => `<tr><td>${new Date(r.date).toLocaleString()}</td><td>${esc(r.name)}${r.solo?" · "+soloLabel(r.solo):""}</td><td>${tempoRange(r)}</td><td>${accuracy(r.all)}</td><td>${mean(r.all)}</td><td>${r.all.miss}</td><td>${r.all.extra}</td><td><div class="row">${recentTakes.some(t=>t.id===r.replayId)?btn("headphones","Replay","openReplay("+r.replayId+")","ghost link"):""}${btn("activity", "Details", "details(" + D.history.indexOf(r) + ")", "ghost link")}</div></td></tr>`)}</table></div>`;
+          : `<div class="card pad"><h2>Accuracy · last ${Math.min(a.length, 30)} takes</h2><div style="height:130px;display:flex;align-items:end;gap:6px;margin:20px 0">${map(a.slice(0, 30).reverse(), (r) => `<button style="max-width:65px;flex:1;min-width:3px;padding:0;background:#7656ed;height:${Math.max(3, parseInt(accuracy(r.all)))}%" title="${esc(r.name)} · ${accuracy(r.all)} · ${tempoRange(r)} BPM" onclick="details(${D.history.indexOf(r)})"></button>`)}</div>${row("<small>Oldest</small><small>Latest</small>", "space")}</div><div class="card section scroll"><table><tr><th>Date</th><th>Pattern</th><th>BPM</th><th>Accuracy</th><th>Avg. offset</th><th>Missed</th><th>Extra</th><th></th></tr>${map(a, (r) => `<tr><td>${new Date(r.date).toLocaleString()}</td><td>${esc(r.name)}${r.solo?" · "+soloLabel(r.solo):""}${r.range?" · "+esc(r.range):""}</td><td>${tempoRange(r)}</td><td>${accuracy(r.all)}</td><td>${mean(r.all)}</td><td>${r.all.miss}</td><td>${r.all.extra}</td><td><div class="row">${recentTakes.some(t=>t.id===r.replayId)?btn("headphones","Replay","openReplay("+r.replayId+")","ghost link"):""}${btn("activity", "Details", "details(" + D.history.indexOf(r) + ")", "ghost link")}</div></td></tr>`)}</table></div>`;
       }
       render();
     </script>
