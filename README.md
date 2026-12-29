@@ -20,6 +20,16 @@ Practice and Listen use this setting. With Repeat lead-in enabled, the reset cli
 
 Early notes are blue, on-time notes green, late notes orange and missed notes pink. On the timing display, the upper row shows right-hand hits and the lower row shows left-hand hits.
 
+## Review weak notes
+
+After Practice stops, the score shows the percentage of attempts that landed inside the target window for each written onset. The right and left hands are scored separately. Black notes were not evaluated. Green means at least 80% on time. Below 80%, the most common error determines the color. Blue means early, orange means late, pink means missed, and purple means multiple error types tied.
+
+Select a note to see the attempt count, early and late hits, misses, average offset from the target and timing spread. Spread is the standard deviation of matched offsets. Extra hits affect overall accuracy without being assigned to a written note. The targets include swing, tempo changes and intentional placement. Only completed judgments count when you stop partway through a pass.
+
+The first suggestion favors repeated trouble over isolated errors by ranking each note by its number of errors divided by attempts plus one. The arrows step through that ranking. **Loop this spot** prepares the selected beat with a beat on either side when available, within your current practice region. Press **Start** when ready.
+
+**Progress → Score** reopens snapshots of the last 30 scored takes in this browser, even without Record take enabled. Older entries from before this feature have summary statistics only.
+
 ## Loop a passage
 
 1. While stopped, open **Region** beside **Loop**. Tap a bar label for a whole bar, or tap the first and last beats of a passage. The second beat you choose is included. For a single beat, tap once and apply. The numbered fields work across longer scores.

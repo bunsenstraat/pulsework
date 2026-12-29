@@ -314,6 +314,15 @@
       overflow: auto;
       padding: 0 20px;
     }
+    #noteAnalysis {margin:0 24px 12px;border-top:1px solid var(--b);padding-top:8px}
+    #archAnalysis {margin-top:8px}
+    dialog:has(#archReport){width:min(1150px,96%)}
+    .focusNote {background:#f7f6fc;border:1px solid #e8e4f6;padding:10px 15px 13px;border-radius:12px;margin:6px 0}
+    .focusNote button {height:32px;font-size:13px}
+    .focusNote .outcome {gap:6px 16px;font-size:13px;margin:8px 0;font-variant-numeric:tabular-nums}
+    .notePick {cursor:pointer;outline:none}
+    .notePick:hover .noteHit,.notePick:focus-visible .noteHit {fill:#7756de;fill-opacity:.11}
+    @media(max-width:760px){#noteAnalysis{margin:0 12px 12px}.focusNote{padding:10px}}
     .scorebar {
       padding: 15px 24px 0;
     }
@@ -657,7 +666,16 @@
       .score {
         padding: 0 6px;
       }
-      .scorebar {
+      #noteAnalysis {margin:0 24px 12px;border-top:1px solid var(--b);padding-top:8px}
+    #archAnalysis {margin-top:8px}
+    dialog:has(#archReport){width:min(1150px,96%)}
+    .focusNote {background:#f7f6fc;border:1px solid #e8e4f6;padding:10px 15px 13px;border-radius:12px;margin:6px 0}
+    .focusNote button {height:32px;font-size:13px}
+    .focusNote .outcome {gap:6px 16px;font-size:13px;margin:8px 0;font-variant-numeric:tabular-nums}
+    .notePick {cursor:pointer;outline:none}
+    .notePick:hover .noteHit,.notePick:focus-visible .noteHit {fill:#7756de;fill-opacity:.11}
+    @media(max-width:760px){#noteAnalysis{margin:0 12px 12px}.focusNote{padding:10px}}
+    .scorebar {
         padding: 12px;
       }
       .divider,
@@ -1138,7 +1156,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (page) return page === 1 ? library() : progress();
         $("main").innerHTML =
           `<div class="row space title wrap"><div><div class="row"><h1>${esc(P.name)}</h1>${btn("chevron-down", "", "nav(1)", "tiny ghost", "Choose pattern")}</div><div class="row muted" style="margin-top:5px"><span class="tag">${esc(P.style)}</span>${P.b}/${P.d} · ${bars()} bar${bars() > 1 ? "s" : ""} · ${partControl()}${P.swing !== 50 && (!P.feel || P.feel.grid==="manual") ? " · Swing " + P.swing + "%" : ""}</div></div><div class="row">${btn(edit ? "check" : "pencil", edit ? "Done" : "Edit pattern", "toggleEdit()", edit ? "on" : "")}${btn("bookmark", "Save", "savePattern()")}${btn("plus", "New", "newPattern()", "primary")}</div></div>
-<section class="card"><div class="row space wrap scorebar"><div class="row wrap"><div class="pill" id="state"></div><div class="row" id="takeControls"></div></div><div class="row wrap"><button aria-label="Feel" id="feelButton" onclick="feelSetup()"></button><button id="autoTempo" onclick="tempoSetup()"></button><div id="pager" class="row"></div></div></div><div class="score" id="score"></div><div class="edit pad" id="editor" ${edit ? "" : "hidden"}></div><div class="transport row">
+<section class="card"><div class="row space wrap scorebar"><div class="row wrap"><div class="pill" id="state"></div><div class="row" id="takeControls"></div></div><div class="row wrap"><button aria-label="Feel" id="feelButton" onclick="feelSetup()"></button><button id="autoTempo" onclick="tempoSetup()"></button><div id="pager" class="row"></div></div></div><div class="score" id="score"></div><div id="noteAnalysis" hidden></div><div class="edit pad" id="editor" ${edit ? "" : "hidden"}></div><div class="transport row">
 ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<button id="play"')}${btn("headphones", "Listen", "start('listen')").replace("<button", '<button id="listen"')}<span class="divider"></span>
 <div class="row"><div class="group">${btn("minus", "", "tempo((run?.bpm ?? D.bpm)-1)", "", "Slower")}<input type="number" aria-label="Tempo" id="bpm" value="${D.bpm}" onchange="tempo(this.value)">${btn("plus", "", "tempo((run?.bpm ?? D.bpm)+1)", "", "Faster")}</div><small>BPM</small></div><input class="grow tempo" aria-label="Tempo slider" type="range" min="20" max="320" id="speed" value="${D.bpm}" oninput="tempo(this.value)"><span class="divider"></span><div class="row"><label>Lead-in</label>${sel(
             arr(17, (i) => [i, i === 0 ? "None" : i + " bar" + (i === 1 ? "" : "s")]),
@@ -1561,7 +1579,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       function help() {
         dialog(
           "Practice guide",
-          `<p>Connect a piano with MIDI or tap F and J. In two-hand mode notes below the split go left, the split and above go right. In single-hand mode any piano key works. Only attacks are scored.</p><p>Choose Right only or Left only below the title before starting a two-hand exercise. Use the usual side of the MIDI split or its F/J key. The dimmed hand is silent and ignored. The editor always works on the full pattern.</p><p>In Timing feedback, switch between Combined and Split at any time. Split keeps independent timing trails and results for each hand.</p><p>Listen plays the target with a high right-hand and low left-hand sound. Start plays only the click. BPM counts the denominator unit. Lead-in always marks each beat, even with clicks muted. Enable Loop and Repeat lead-in before starting to count in again between passes. Reset taps are unscored except for notes within the timing window of a target.</p><p>Region selects a passage for Practice and Listen. Pick its first and last beats or tap a whole bar. Turn Loop off for one pass. Full pattern clears the selection. Editor recording always uses the complete pattern.</p><p>Edit the grid to write notes. Set a different division on each beat with its number. Swing delays the midpoint of each beat for even divisions. Click swing is independent.</p><p>Feedback uses the nearest available target for that hand. Negative values are early. Accuracy includes misses and extra notes. Use wired audio and adjust input compensation in Settings if needed.</p><p>Changing tempo or editing the score stops a take. Click edits work during playback. Your draft, library and history stay in this browser.</p>`,
+          `<p>Connect a piano with MIDI or tap F and J. In two-hand mode notes below the split go left, the split and above go right. In single-hand mode any piano key works. Only attacks are scored.</p><p>Choose Right only or Left only below the title before starting a two-hand exercise. Use the usual side of the MIDI split or its F/J key. The dimmed hand is silent and ignored. The editor always works on the full pattern.</p><p>After Practice, percentages under the notes show how often each was on time across passes. Green means at least 80% on time. Other colors show the most frequent error, with purple for ties. Select any scored note or step through the priority list. Loop this spot includes a beat on either side when available. Extra hits count toward overall accuracy only.</p><p>In Timing feedback, switch between Combined and Split at any time. Split keeps independent timing trails and results for each hand.</p><p>Listen plays the target with a high right-hand and low left-hand sound. Start plays only the click. BPM counts the denominator unit. Lead-in always marks each beat, even with clicks muted. Enable Loop and Repeat lead-in before starting to count in again between passes. Reset taps are unscored except for notes within the timing window of a target.</p><p>Region selects a passage for Practice and Listen. Pick its first and last beats or tap a whole bar. Turn Loop off for one pass. Full pattern clears the selection. Editor recording always uses the complete pattern.</p><p>Edit the grid to write notes. Set a different division on each beat with its number. Swing delays the midpoint of each beat for even divisions. Click swing is independent.</p><p>Feedback uses the nearest available target for that hand. Negative values are early. Accuracy includes misses and extra notes. Use wired audio and adjust input compensation in Settings if needed.</p><p>Changing tempo or editing the score stops a take. Click edits work during playback. Your draft, library and history stay in this browser.</p>`,
         );
       }
       let layout = [];
@@ -1572,15 +1590,191 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         score();
         if (edit) editor();
       }
-      // Render a proportional percussion score. Each grid digit is one time slot.
-      function score() {
-        let el = $("score"),
+      // Accumulate constant-size statistics for each written onset, not each pass.
+      function countNote(R,a,key,e) {
+        const beat=R.first + a.b % R.cycle;
+        const id=a.h+"-"+beat+"-"+a.j;
+        const s=R.notes[id]??={id,h:a.h,beat,j:a.j,ok:0,early:0,late:0,miss:0,sum:0,abs:0,squares:0};
+        s[key]++;
+        if(e!=null){s.sum+=e;s.abs+=Math.abs(e);s.squares+=e*e}
+      }
+      const noteTones={ok:"#06765e",early:"#205ec0",late:"#b64d03",miss:"#c22350",mixed:"#7141b8"};
+      const noteDescriptions={ok:"On time",early:"Early",late:"Late",miss:"Missed",mixed:"Mixed"};
+      const attempts=s=>played(s)+s.miss;
+      const notePercent=s=>Math.min(s.ok===attempts(s)?100:s.ok>=.8*attempts(s)?99:79,Math.round(100*s.ok/attempts(s)));
+      function noteResult(s){
+        if(s.ok>=.8*attempts(s))return "ok";
+        const peak=Math.max(s.early,s.late,s.miss);
+        const keys=["early","late","miss"].filter(k=>s[k]===peak);
+        return keys.length===1?keys[0]:"mixed";
+      }
+      function notePosition(s,p){
+        const beat=1+s.beat%p.b, n=p[s.h][s.beat].length;
+        const slot=s.j===0?"":n===2||n===4?" "+sub(s.j,n,beat-1):" · slot "+(s.j+1)+"/"+n;
+        return hand(s.h)+" hand · Bar "+(1+Math.floor(s.beat/p.b))+" · Beat "+beat+slot;
+      }
+      function makeReport(notes){
+        // Repeated errors rank above equally inaccurate single attempts.
+        const weakness=s=>(attempts(s)-s.ok)/(attempts(s)+1);
+        const ranked=Object.values(notes).sort((a,b)=>weakness(b)-weakness(a) ||
+          b.miss-a.miss || b.abs/attempts(b)-a.abs/attempts(a) || a.beat-b.beat || a.j-b.j);
+        return ranked.length?{notes,ranked,current:ranked[0],visible:true,center:true}:null;
+      }
+      let archiveView=null;
+      function reviewPick(id,archive=false) {
+        const report=archive?archiveView.report:last?.report;
+        if(!report)return;
+        report.current=report.notes[id];
+        const target=Math.floor(report.current.beat/(archive?archiveView.pattern:P).b);
+        const shown=archive?archiveView.bar:bar;
+        if(target<shown||target>=shown+report.pageSize){
+          if(archive)archiveView.bar=target;
+          else bar=target;
+        }
+        report.center=true;
+        const keyboard=document.activeElement?.classList.contains("notePick");
+        score(archive?archiveView:null);
+        if(keyboard)$(archive?"archScore":"score").querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+      }
+      function changeSpot(dir,archive) {
+        const report=archive?archiveView.report:last.report;
+        const list=report.ranked, i=list.indexOf(report.current);
+        reviewPick(list[(i+dir+list.length)%list.length].id,archive);
+      }
+      function toggleReport(){
+        last.report.visible=!last.report.visible;
+        if(last.report.visible)reviewPick(last.report.current.id);
+        else score();
+      }
+      function loopSpot(){
+        const beat=last.report.current.beat;
+        const start=Math.max(P.region?.start??0,beat-1);
+        const end=Math.min(P.region?.end??P.r.length,beat+2);
+        useRegion({start,end,name:""});
+        say("Loop ready · "+regionText(P.region)+" · Press Start");
+      }
+      function spotAdvice(s) {
+        const n=attempts(s), result=noteResult(s);
+        if(n===1) return "One attempt. Repeat this passage to check for a pattern.";
+        if(s.miss===n)return "Listen for this entrance, then play it with the preceding beat.";
+        if(result==="miss")return "Isolate the entrance. Count the subdivision before it aloud.";
+        if(result==="early")return "Try waiting a little longer on this note. Keep the next beat steady.";
+        if(result==="late")return "Prepare this note earlier while keeping the pulse steady.";
+        if(result==="mixed")return "The errors vary. Slow down and listen for the spacing around this note.";
+        if(s.ok===n)return "Every attempt landed inside the target window.";
+        return "Mostly on time. Repeat the passage to check consistency.";
+      }
+      function notePanel(report,p,archive) {
+        const node=$(archive?"archAnalysis":"noteAnalysis");
+        if(!node)return;
+        node.hidden=!report;
+        if(!report){node.innerHTML="";return}
+        if(!report.visible){
+          node.innerHTML=btn("activity","Show note results","toggleReport()","ghost link");
+          return;
+        }
+        const s=report.current,i=report.ranked.indexOf(s),n=attempts(s),hits=played(s);
+        const avg=hits?s.sum/hits:0, spread=hits>1?Math.round(Math.sqrt(Math.max(0,s.squares/hits-avg*avg))):null;
+        const signed=avg>0&&Math.round(avg)>0?"+":"";
+        const arrows=report.ranked.length>1?row(
+          btn("chevron-left","","changeSpot(-1,"+archive+")","tiny ghost","Previous note by priority")+
+          `<small>${i+1} / ${report.ranked.length}</small>`+
+          btn("chevron-right","","changeSpot(1,"+archive+")","tiny ghost","Next note by priority")):"";
+        const legend=map(Object.keys(noteTones),k=>`<small style="color:${noteTones[k]}">● ${k==="ok"?"≥80% on time":noteDescriptions[k]}</small>`);
+        const parts=map(["ok","early","late","miss"],k=>`<span style="color:${noteTones[k]}"><b>${s[k]}</b> ${noteDescriptions[k].toLowerCase()}</span>`);
+        node.innerHTML=`
+        <div class="row wrap space">
+          <div class="row wrap"><b>Note results</b><small>% on time · select a note</small></div>
+          <div class="row wrap">${legend}${archive?"":btn("","Hide","toggleReport()","ghost link")}</div>
+        </div>
+        <div class="focusNote">
+          <div class="row space wrap">
+            <div class="row wrap"><span class="tag">${i===0&&s.ok<n?"Focus first":"Selected note"}</span><b>${notePosition(s,p)}</b>${arrows}</div>
+            ${archive?"":btn("repeat","Loop this spot","loopSpot()","on","Loop this spot")}
+          </div>
+          <div class="row wrap outcome"><b>${notePercent(s)}% · ${n} attempt${n===1?"":"s"}</b>${parts}
+            ${hits?`<span>Avg. vs target <b>${signed}${Math.round(avg)} ms</b></span>`:""}
+            ${spread!==null?`<span>Spread <b>${spread} ms</b></span>`:""}
+          </div>
+          <div class="sub">${spotAdvice(s)}</div>
+        </div>`;
+      }
+      // Save score snapshots separately from pattern drafts and optional MIDI recordings.
+      const reportDB=new Promise(resolve=>{
+        try{
+          const req=indexedDB.open("pulsework-note-results",1);
+          req.onupgradeneeded=()=>req.result.createObjectStore("scores",{keyPath:"date"});
+          req.onsuccess=()=>resolve(req.result);
+          req.onerror=()=>resolve(null);
+        }catch{resolve(null)}
+      });
+      async function keepReport(summary,notes) {
+        const {r,l,b,d,hands,region}=P;
+        const snapshot={date:summary.date,pattern:{r:r.slice(),l:l.slice(),b,d,hands,region:copy(region)},notes};
+        try {
+          const db=await reportDB;
+          if(!db)throw Error();
+          const tx=db.transaction("scores","readwrite"),store=tx.objectStore("scores");
+          store.put(snapshot);
+          const keys=store.getAllKeys();
+          keys.onsuccess=()=>{
+            const old=keys.result.slice(0,-30);
+            for(const id of old)store.delete(id);
+            tx.oncomplete=()=>{
+              summary.hasScore=true;
+              for(const take of D.history)if(old.includes(take.date))delete take.hasScore;
+              save();
+              if(page===2)historyView($("historyFilter")?.value||"");
+            };
+          };
+          tx.onabort=()=>say("Note results available for this session only.");
+        }catch{say("Note results available for this session only.")}
+      }
+      $("modal").addEventListener("close",()=>{
+        if(!$("modal").open && archiveView){
+          archiveView=null;
+          $("archReport")?.remove();
+        }
+      });
+      function archivePage(dir){
+        archiveView.bar=clamp(archiveView.bar+dir,0,archiveView.pattern.r.length/archiveView.pattern.b-1);
+        score(archiveView);
+      }
+      async function openNoteHistory(i) {
+        const summary=D.history[i];
+        try{
+          const db=await reportDB;
+          const req=db.transaction("scores").objectStore("scores").get(summary.date);
+          req.onsuccess=()=>{
+            if(page!==2)return;
+            if(!req.result)return say("This score is no longer stored in this browser.");
+            const {pattern,notes}=req.result, report=makeReport(notes);
+            archiveView={pattern,report,parts:summary.parts,bar:Math.floor(report.current.beat/pattern.b)};
+            dialog("Note results",`<div id="archReport"><div class="row wrap space"><b>${esc(summary.name)} · ${tempoRange(summary)} BPM · ±${summary.tol} ms</b><div class="row" id="archPager"></div></div><div class="score" id="archScore"></div><div id="archAnalysis"></div></div>`);
+            if($("archScore").clientWidth>=740)archiveView.bar-=archiveView.bar%2;
+            score(archiveView);
+          };
+          req.onerror=()=>say("Could not open this score.");
+        }catch{say("Could not open this score.")}
+      }
+
+      // Keep the historical view independent of the current draft and playback cursor.
+      function score(archive=null) {
+        const pattern=archive?.pattern||P;
+        const report=archive?archive.report:!run&&!edit?last?.report:null;
+        drawScore(pattern,archive?.bar??bar,report,archive);
+      }
+      function drawScore(P,bar,report,archive) {
+        const reviewing=report?.visible, historical=!!archive;
+        const hands=()=>[...P.hands], bars=()=>P.r.length/P.b;
+        const pager=$(archive?"archPager":"pager");
+        let el = $(archive?"archScore":"score"),
           w = el.clientWidth - (innerWidth < 761 ? 12 : 40),
           count = edit || w < 700 ? 1 : Math.min(2, bars() - bar),
           n = P.b * count,
           from = bar * P.b,
-          H = hands().length * 100 + 45;
-        let widths = arr(n, (i) => Math.max(76, ...hands().map((h) => P[h][from + i].length * 23 + 10))),
+          H = hands().length * (reviewing?113:100) + 45;
+        let widths = arr(n, (i) => Math.max(76, ...hands().map((h) => P[h][from + i].length * (reviewing?29:23) + (reviewing?7:10)))),
           sum = widths.reduce((a, b) => a + b),
           W = Math.max(w, sum + 148),
           x = 121;
@@ -1589,6 +1783,10 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           x += o.w;
           return o;
         });
+        if (reviewing && (report.current.beat<from || report.current.beat>=from+n)){
+          const visible=report.ranked.find(s=>s.beat>=from && s.beat<from+n);
+          if(visible){report.current=visible; report.center=true}
+        }
         let svg = "",
           line = (x, y, X, Y, s = 1, c = "#343449") =>
             (svg += `<path d="M${x} ${y}L${X} ${Y}" stroke="${c}" stroke-width="${s}"/>`),
@@ -1597,7 +1795,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           rect = (x, y, w, h, c, r = 0) =>
             (svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`),
           glyph = (x, y, code) => text(x, y, String.fromCharCode(code), 36, "#222338", true);
-        const highlighted=run ? run.region : P.region;
+        const highlighted=archive?P.region:run ? run.region : P.region;
         if(highlighted) {
           const left=Math.max(0,highlighted.start-from), right=Math.min(n,highlighted.end-from);
           if(left<right) {
@@ -1616,11 +1814,11 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           '" x="-11" y="6" rx="6" fill="#ede9ff"/><path stroke="#8262fb" stroke-width="2" d="M0 6V' +
           (H - 14) +
           '"/></g>';
-        const countingHands = edit ? hands() : [...(run?.parts || practiceHands())];
+        const countingHands = archive?[...archive.parts]:edit ? hands() : [...(run?.parts || practiceHands())];
         hands().forEach((h, j) => {
           const active=countingHands.includes(h);
           svg+='<g data-hand="'+h+'" opacity="'+(active?1:.27)+'">';
-          let y = 65 + j * 100;
+          let y = 65 + j * (reviewing?113:100);
           rect(0, y - 14, 38, 28, h === "r" ? "#eeeaff" : "#ddf5f0", 7);
           text(19, y + 5, h.toUpperCase() + "H", 13, color(h));
           for (let k = -2; k <= 2; k++) line(53, y + k * 9, W - 9, y + k * 9, 0.85, "#858596");
@@ -1670,7 +1868,21 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
                 glyph(X, y + (beam ? 5 : 0), 0xe4e3 + Math.log2(len));
                 continue;
               }
-              svg += `<g id="note-${h}-${beat}-${z}" fill="#222338"><ellipse cx="${X}" cy="${y}" rx="6.3" ry="4.25" transform="rotate(-20 ${X} ${y})"/>${len === 2 ? '<ellipse cx="' + X + '" cy="' + y + '" rx="3.6" ry="2.3" fill="white"/>' : ""}<rect x="${X + 4.5}" y="${y - 29}" width="1.45" height="29"/></g>`;
+              const key=h+"-"+beat+"-"+z;
+              const result=reviewing?report.notes[key]:null;
+              const ink=result?noteTones[noteResult(result)]:"#222338";
+              if(result && result===report.current){
+                rect(X-12,y-34,26,78,"#ebe6ff",6);
+                // Keep the staff visible through the focus highlight.
+                for(let k=-2;k<=2;k++) line(X-12,y+k*9,X+14,y+k*9,.85,"#858596");
+              }
+              svg += `<g id="${historical?"arch-":""}note-${key}" fill="${ink}"><ellipse cx="${X}" cy="${y}" rx="6.3" ry="4.25" transform="rotate(-20 ${X} ${y})"/>${len === 2 ? '<ellipse cx="' + X + '" cy="' + y + '" rx="3.6" ry="2.3" fill="white"/>' : ""}<rect x="${X + 4.5}" y="${y - 29}" width="1.45" height="29"/></g>`;
+              if(result){
+                const pct=notePercent(result)+"%", label=notePosition(result,P)+" · "+pct+" on time · "+attempts(result)+" attempts";
+                svg+=`<g class="notePick" role="button" aria-label="${esc(label)}" aria-pressed="${result===report.current}" tabindex="0" onclick="reviewPick('${key}',${historical})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();reviewPick('${key}',${historical})}"><title>${esc(label)}</title>
+                  <rect class="noteHit" x="${X-14}" y="${y-25}" width="29" height="70" rx="6" fill="transparent"/>
+                  <text x="${X}" y="${y+37}" fill="${ink}" text-anchor="middle" style="font:700 10.5px DM">${pct}</text></g>`;
+              }
               if (flags && !beam) glyph(X + 5.6 + 5, y - 29, 0xe240 + 2 * (flags - 1));
               if (beam && z === first)
                 for (let f = 0; f < flags; f++)
@@ -1681,14 +1893,25 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           line(W - 9, y - 18, W - 9, y + 18, 3);
           svg+="</g>";
         });
-        let rendered = Math.max(w, Math.round(W * (innerWidth < 761 ? 0.68 : 1)));
+        let rendered = Math.max(w, Math.round(W * (reviewing ? Math.max(.84,Math.min(1,w/W)) : innerWidth < 761 ? 0.68 : 1)));
         el.innerHTML = `<svg class="staff" style="min-width:${rendered}px;height:${(H * rendered) / W}px" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
-        $("pager").innerHTML =
-          btn("chevron-left", "", "goBar(bar-1)", "tiny ghost", "Previous bar") +
+        pager.innerHTML =
+          btn("chevron-left", "", archive?"archivePage(-1)":"goBar(bar-1)", "tiny ghost", "Previous bar") +
           `<small>Bar${count > 1 ? "s" : ""} ${bar + 1}${count > 1 ? "–" + (bar + count) : ""} of ${bars()}</small>` +
-          btn("chevron-right", "", "goBar(bar+1)", "tiny ghost", "Next bar");
-        $("pager").firstChild.disabled = !bar;
-        $("pager").lastChild.disabled = bar + count >= bars();
+          btn("chevron-right", "", archive?"archivePage(1)":"goBar(bar+1)", "tiny ghost", "Next bar");
+        pager.firstChild.disabled = !bar;
+        pager.lastChild.disabled = bar + count >= bars();
+        if(report)report.pageSize=count;
+        notePanel(report,P,historical);
+        if(reviewing && report.center){
+          report.center=false;
+          const target=el.querySelector('[aria-pressed="true"]');
+          if(target){
+            const r=target.getBoundingClientRect(), box=el.getBoundingClientRect();
+            if(r.left<box.left+10||r.right>box.right-10)
+              el.scrollLeft+=r.left-box.left-box.width/2+r.width/2;
+          }
+        }
       }
       function changed() {
         stop();
@@ -2307,6 +2530,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           first, length, region,
           solo: parts!==P.hands ? parts : null,
           lanes: {r:{marks:[]},l:{marks:[]}},
+          notes: Object.create(null),
           q,
           leadBeats,
           take: mode === "record" || (mode === "practice" && D.arm) ? {notes:[],clicks:[],guide:[]} : null,
@@ -2446,6 +2670,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         if (a) {
           a.done = true;
           a.key = key;
+          countNote(R,a,key,e);
           paint(a);
         }
         for (let s of [R.all, R[h]]) {
@@ -2600,11 +2825,20 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           };
           // Detailed live trails only need to survive switching views on this screen.
           Object.defineProperty(last,"lanes",{value:R.lanes});
-          D.history.unshift(last);
+          const summary={...last};
+          const report=makeReport(R.notes);
+          if(report){
+            Object.defineProperty(last,"report",{value:report});
+            const focusBar=Math.floor(report.current.beat/P.b);
+            if(focusBar<bar || focusBar>=bar+layout.length/P.b)
+              bar=$("score").clientWidth>=740?focusBar-focusBar%2:focusBar;
+            keepReport(summary,R.notes);
+          }
+          D.history.unshift(summary);
           D.history.length = Math.min(500, D.history.length);
           save();
         }
-        if ($("cursor")) $("cursor").setAttribute("opacity", 0);
+        score();
         statusView();
         feedback();
       }
@@ -2683,6 +2917,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       };
       window.onresize = () => {
         if (!page) score();
+        if (archiveView && $("modal").open && $("archReport")) score(archiveView);
         if (review) drawReplay();
       };
       document.onvisibilitychange = () => {
@@ -2852,7 +3087,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
               sel(
                 [["", "All patterns"], ...new Set(D.history.map((r) => r.name))],
                 "",
-                "historyView(this.value)",
+                "historyView(this.value)","historyFilter",
               ),
             "space title",
           ) + '<div id="takes"></div>';
@@ -2862,7 +3097,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         let a = D.history.filter((r) => !name || r.name === name);
         $("takes").innerHTML = !a.length
           ? '<div class="card pad">Complete a practice take to see your progress here.</div>'
-          : `<div class="card pad"><h2>Accuracy · last ${Math.min(a.length, 30)} takes</h2><div style="height:130px;display:flex;align-items:end;gap:6px;margin:20px 0">${map(a.slice(0, 30).reverse(), (r) => `<button style="max-width:65px;flex:1;min-width:3px;padding:0;background:#7656ed;height:${Math.max(3, parseInt(accuracy(r.all)))}%" title="${esc(r.name)} · ${accuracy(r.all)} · ${tempoRange(r)} BPM" onclick="details(${D.history.indexOf(r)})"></button>`)}</div>${row("<small>Oldest</small><small>Latest</small>", "space")}</div><div class="card section scroll"><table><tr><th>Date</th><th>Pattern</th><th>BPM</th><th>Accuracy</th><th>Avg. offset</th><th>Missed</th><th>Extra</th><th></th></tr>${map(a, (r) => `<tr><td>${new Date(r.date).toLocaleString()}</td><td>${esc(r.name)}${r.solo?" · "+soloLabel(r.solo):""}${r.range?" · "+esc(r.range):""}</td><td>${tempoRange(r)}</td><td>${accuracy(r.all)}</td><td>${mean(r.all)}</td><td>${r.all.miss}</td><td>${r.all.extra}</td><td><div class="row">${recentTakes.some(t=>t.id===r.replayId)?btn("headphones","Replay","openReplay("+r.replayId+")","ghost link"):""}${btn("activity", "Details", "details(" + D.history.indexOf(r) + ")", "ghost link")}</div></td></tr>`)}</table></div>`;
+          : `<div class="card pad"><h2>Accuracy · last ${Math.min(a.length, 30)} takes</h2><div style="height:130px;display:flex;align-items:end;gap:6px;margin:20px 0">${map(a.slice(0, 30).reverse(), (r) => `<button style="max-width:65px;flex:1;min-width:3px;padding:0;background:#7656ed;height:${Math.max(3, parseInt(accuracy(r.all)))}%" title="${esc(r.name)} · ${accuracy(r.all)} · ${tempoRange(r)} BPM" onclick="details(${D.history.indexOf(r)})"></button>`)}</div>${row("<small>Oldest</small><small>Latest</small>", "space")}</div><div class="card section scroll"><table><tr><th>Date</th><th>Pattern</th><th>BPM</th><th>Accuracy</th><th>Avg. offset</th><th>Missed</th><th>Extra</th><th></th></tr>${map(a, (r) => `<tr><td>${new Date(r.date).toLocaleString()}</td><td>${esc(r.name)}${r.solo?" · "+soloLabel(r.solo):""}${r.range?" · "+esc(r.range):""}</td><td>${tempoRange(r)}</td><td>${accuracy(r.all)}</td><td>${mean(r.all)}</td><td>${r.all.miss}</td><td>${r.all.extra}</td><td><div class="row">${r.hasScore?btn("music-2","Score","openNoteHistory("+D.history.indexOf(r)+")","ghost link"):""}${recentTakes.some(t=>t.id===r.replayId)?btn("headphones","Replay","openReplay("+r.replayId+")","ghost link"):""}${btn("activity", "Details", "details(" + D.history.indexOf(r) + ")", "ghost link")}</div></td></tr>`)}</table></div>`;
       }
       render();
     </script>
