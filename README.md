@@ -20,6 +20,14 @@ Practice and Listen use this setting. With Repeat lead-in enabled, the reset cli
 
 Early notes are blue, on-time notes green, late notes orange and missed notes pink. On the timing display, the upper row shows right-hand hits and the lower row shows left-hand hits.
 
+## Emphasizing notes
+
+Open **Edit pattern** and tap a note on the staff to toggle its **>** accent. Alternatively choose **Accent** and tap grid cells, or Shift-click a cell. On a rest this creates an accented note. Tap an accent again with the Accent tool to make it a normal note. The Note tool adds or removes notes.
+
+Listen and the Replay target emphasize the marked notes independently of the metronome. Try the **Offbeat accents** preset. Practice with MIDI to compare average velocity for normal and accented attacks in each hand. A positive difference means the marked notes were struck harder on average. Select a note after the take to see its average velocity. Velocity does not change timing scores.
+
+When recording into the editor, optionally set a velocity threshold from 1 to 127. Notes at or above the threshold become accents. Zero disables automatic marking. The computer keyboard has fixed velocity and does not provide dynamics feedback.
+
 ## Review weak notes
 
 After Practice stops, the score shows the percentage of attempts that landed inside the target window for each written onset. The right and left hands are scored separately. Black notes were not evaluated. Green means at least 80% on time. Below 80%, the most common error determines the color. Blue means early, orange means late, pink means missed, and purple means multiple error types tied.
