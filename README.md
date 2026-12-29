@@ -1,0 +1,35 @@
+# Pulsework
+
+[Open the rhythm trainer](https://bunsenstraat.github.io/pulsework/) in desktop Chrome or Edge. You can also download index.html and open it directly. The app has no server or build dependencies.
+
+## First practice
+
+1. Connect your piano over USB. Open **Connect MIDI**, grant permission and play a note to check the input. Without MIDI, tap **F** for left and **J** for right.
+2. Choose a pattern in **Library**. Try **Charleston** for a single hand or **Bossa Nova** for both.
+3. **Listen** plays the written accents. Set the BPM and lead-in, then press **Start** or Space to practice. A beat is one denominator unit. The lead-in sounds even if the practice click is off.
+4. In two-hand mode play below the split for the left hand and at or above it for the right. The default split is middle C, MIDI note 60. Single-hand patterns accept any pitch. Only attacks are evaluated.
+5. Turn off Loop to finish at the end of the current pass. Open **Progress** to compare takes and inspect each hand.
+
+## Writing and recording
+
+Choose **New** for meter and length. **Edit pattern** shows the current bar. Change the divisions of individual beats for each hand or set the whole bar. When changing grid resolution, only notes that align with the new grid survive. Add or duplicate bars as needed.
+
+Use **Record** to replace or overdub one pass. Each note snaps to the nearest grid point. Recording always gives at least one lead-in bar. Review the result, undo if necessary and **Save** before loading another pattern.
+
+## Click practice
+
+Each click cell cycles between silent, normal and accented. Try **Offbeats** with eighths or silence individual beats while the score continues. The sliders button opens the custom cycle editor. Save named click patterns here. A cycle can span 1–128 beats with 1–64 slots per beat. An odd-length cycle against 4/4 shifts the click across the bar line.
+
+The score and click have independent swing controls. At 50% the midpoint is straight. At 67% it falls around two thirds of the way through the beat. Even subdivisions stretch proportionally on each side of the midpoint. Odd divisions stay even. For swung jazz practice set click swing to match the score if subdividing.
+
+## Timing and storage
+
+MIDI event timestamps are compared with the Web Audio output timeline. The nearest unclaimed onset for that hand within 150 ms is matched. The default on-time tolerance is ±40 ms. Accuracy counts on-time hits divided by matched notes, missed notes and extras combined. Signed offset averages matched notes only. Use mean absolute error in Details to spot early and late errors that cancel out. Very dense rhythms can create ambiguous matches.
+
+Use wired audio and keep the tab visible. Switching tabs stops playback. Adjust compensation in settings if the hardware introduces a known delay. Positive values subtract delay from input timestamps.
+
+The current draft, saved patterns, named clicks and last 500 scored takes use local browser storage. Clearing site data removes them. Library export and import move saved score patterns only. The downloaded file and hosted version use separate storage.
+
+## Assets
+
+DM Sans and Bravura fonts and Lucide icons are embedded with their respective license notices in the licenses template in index.html.
