@@ -1509,15 +1509,16 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         master = ctx.createGain();
         master.connect(ctx.destination);
         let q = 60 / D.bpm,
-          lead = mode === "record" ? D.lead || 1 : D.lead;
+          leadBars = mode === "record" ? D.lead || 1 : D.lead,
+          leadBeats = leadBars * P.b;
         run = {
           mode,
           q,
-          lead,
+          leadBeats,
           limit: D.loop && mode !== "record" ? Infinity : P.r.length,
           count: 0,
-          t: ctx.currentTime + 0.16 + lead * q,
-          b: -lead,
+          t: ctx.currentTime + 0.16 + leadBeats * q,
+          b: -leadBeats,
           targets: [],
           scheduled: new Set(),
           r: stats(),
@@ -1561,14 +1562,14 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
           pos = (now - t) / q,
           horizon = (now + 0.065 - t) / q,
           limit = R.limit;
-        for (let b = Math.max(-R.lead, Math.floor(pos - 0.1)); b <= horizon && b < limit; b++) {
+        for (let b = Math.max(-R.leadBeats, Math.floor(pos - 0.1)); b <= horizon && b < limit; b++) {
           let s = b < 0 ? "2" : D.metro[b % D.metro.length];
           for (let i = 0; i < s.length; i++) {
             let a = b + warp(i, s.length, D.ms),
               key = b + "-" + i + "-" + s.length;
             if (a > horizon || a < pos - 0.035 || R.scheduled.has(key)) continue;
             R.scheduled.add(key);
-            if (b < 0) tone(t + a * q, b === -R.lead ? 1550 : 1040, 0.25);
+            if (b < 0) tone(t + a * q, b % P.b === 0 ? 1550 : 1040, 0.25);
             else if (+s[i] && D.enabled) {
               let bell = D.sound === "Bell",
                 wood = D.sound === "Wood";
@@ -1662,9 +1663,12 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
         if ((b !== R.b || !R.done) && b < R.limit) {
           R.b = b;
           R.done = 1;
+          const count = R.leadBeats + b;
           $("state").textContent =
-            b < 0
-              ? "Lead-in · " + Math.min(R.lead * P.b, -b) + " beats left"
+            count < 0
+              ? "Ready"
+              : b < 0
+              ? `Lead-in · Bar ${1 + Math.floor(count / P.b)}/${R.leadBeats / P.b} · Beat ${1 + count % P.b}/${P.b}`
               : (R.mode === "listen" ? "Listening" : R.mode === "record" ? "Recording" : "Practicing") +
                 " · Loop " +
                 (1 + Math.floor(b / N)) +
