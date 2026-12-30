@@ -1183,8 +1183,10 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         statusView();
       }
       // A practice curve for the accompaniment. Percent is the position of the offbeat.
-      // It is a tunable teaching model, not a transcription of one player's timing.
-      const swingCurve = [[20,73],[90,72],[120,69],[150,67],[180,65],[210,63],[240,60],[270,55],[300,50],[320,50]];
+      // Smoothed from ride cymbal swing ratios measured in 67 recordings (see README).
+      // Data is sparse below 105 and above 265 BPM. Soloists play straighter: that
+      // comes from delaying the beat notes against this grid, not from this curve.
+      const swingCurve = [[20,71],[120,71],[150,70],[180,69],[210,67],[240,65],[270,58],[300,55],[320,55]];
       function suggestedSwing(bpm) {
         const i = Math.max(1,swingCurve.findIndex(p=>p[0]>=bpm));
         const [x,y]=swingCurve[i-1], [xx,yy]=swingCurve[i];
@@ -1299,7 +1301,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         <svg viewBox="0 0 530 72" style="width:100%;display:block"><g fill="#635e7b" font-size="14" font-weight="600"><text x="0" y="24">Grid</text><text x="0" y="58">Target</text></g>
         ${map([16,50],y=>`<path d="M90 ${y}H514" stroke="#d3cfe8"/>`)}
         ${ticks(positions,8,"#948fae")}${ticks(positions.map((x,i)=>x+(i%2&&f.placement==="beat"?0:delay)),42,"#6545df")}</svg>
-        <div class="sub">${f.grid==="auto"?"120 → 69%　·　180 → 65%　·　240 → 60%　·　300 → 50%":"Eighth-note example · "+(placing(f)?"+"+shift+" ms behind":"no delay")}</div></div>`;
+        <div class="sub">${f.grid==="auto"?"120 → 71%　·　180 → 69%　·　240 → 65%　·　300 → 55%":"Eighth-note example · "+(placing(f)?"+"+shift+" ms behind":"no delay")}</div></div>`;
         $("feelHint").textContent=(f.placement==="beat"?"Let each beat land "+shift+" ms behind. Meet the offbeats exactly. Dense grids may shorten the delay.":f.placement==="phrase"?"Keep the spacing intact. Place every note "+shift+" ms behind without slowing down.":"Adaptive swing moves even subdivisions toward straight as tempo rises. Odd divisions stay even.")+
           (placing(f)?" Scoring uses ±"+f.tolerance+" ms around each target.":"")+
           (placing(f)&&f.tolerance>=shift?" Reduce tolerance to distinguish the delay.":"")+

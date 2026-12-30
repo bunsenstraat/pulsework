@@ -66,7 +66,7 @@ Open **Feel** above the staff. Choose **Compare** to hear a two-note exercise fo
 
 Search the Library for “Feel”. Use wired audio. Check input compensation with a familiar on-beat exercise before training small offsets. Keep compensation fixed while practicing placement.
 
-1. **Swing at speed**. Start at 120 BPM. Listen to the second eighth, then try it with just the beat clicks. Raise the tempo every four loops. Notice how the short note gets more room relative to the beat at faster tempos.
+1. **Swing at speed**. Start at 180 BPM, or slower if needed. Listen to the second eighth, then try it with just the beat clicks. Raise the tempo every four loops. The grid barely changes below 180. From about 210 upward, notice how the short note gets more room relative to the beat.
 2. **Meet on the offbeat**. Start at 150 BPM, or slower if needed. Listen to two passes. On the first, play both hands together. On the second, hold the left hand steady, delay the right hand on each numbered beat, and reunite on every swung “and”. If you tend to rush, try exaggerating the separation at a slower tempo, then reduce it. Check the subdivisions separately. If they move earlier over the take, try keeping only the offbeat clicks audible.
 3. **Relaxed bossa**. Try 90 BPM. Keep the left hand steady. Alternate between playing the right-hand figure on the straight grid and placing the whole figure 25 ms behind. Keep the spaces between notes unchanged. Try 15 ms next. This is a coordination exercise, not a prescription for Brazilian or Latin styles.
 
@@ -74,11 +74,13 @@ Use **Record take** to review each attempt. In Replay, listen once to the played
 
 ### How the targets work
 
-The adaptive swing percentage is the offbeat location within a beat. Pulsework interpolates between these example settings.
+The adaptive swing percentage is the offbeat location within a beat. It models the accompaniment, meaning the drummer’s ride cymbal. Pulsework interpolates between these settings and holds 71% below 120 BPM and 55% above 300.
 
-| BPM | 90 | 120 | 150 | 180 | 210 | 240 | 270 | 300 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Grid | 72% | 69% | 67% | 65% | 63% | 60% | 55% | 50% |
+| BPM | 120 | 150 | 180 | 210 | 240 | 270 | 300 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Grid | 71% | 70% | 69% | 67% | 65% | 58% | 55% |
+
+Soloists usually play straighter than the ride cymbal. **Jazz solo** gets there by delaying the beat notes while the offbeats stay on this grid. At 150 BPM a 30 ms delay leaves the solo line swinging at about 62%, against 70% on the cymbal.
 
 Auto tempo recalculates both the grid and auto delay. Even subdivisions follow the swing grid. Odd divisions retain their spacing. A beat means one denominator unit. The model is designed around quarter-note beats in 4/4. **Match click swing** controls the click subdivision independently of note placement. Uncheck it to keep your custom metronome swing. The metronome never follows the hand delay.
 
@@ -88,7 +90,7 @@ In placement practice, grading uses a separate tolerance (default ±12 ms) aroun
 
 ### Research behind the exercises
 
-[Friberg and Sundström (2002)](https://afrigal.online/wp-content/uploads/2021/05/Friberg-Sundstrom-2002-swing-musperc-final.pdf) observed that drummers’ eighth-note ratios vary with tempo. [Nelias and colleagues (2022)](https://www.nature.com/articles/s42005-022-00995-z) studied soloists delaying beat notes while coordinating the offbeats with the rhythm section. The authors distinguish this subtle effect from a more pronounced laid-back feel. [Research on performed samba](https://www.tandfonline.com/doi/full/10.1080/09298215.2020.1767655) illustrates how placement can vary by subdivision and style. Pulsework’s curves, tolerances and exercises are practice choices. Real performances vary by musician, ensemble and repertoire.
+[Friberg and Sundström (2002)](https://afrigal.online/wp-content/uploads/2021/05/Friberg-Sundstrom-2002-swing-musperc-final.pdf) observed that drummers’ eighth-note ratios fall as tempo rises, passing through the 2:1 triplet feel (67%) only at about 200 BPM. The adaptive curve is a smoothed fit to the [ride cymbal swing ratios measured in 67 recordings](https://www.audiolabs-erlangen.com/resources/MIR/2017-JNMR-SwingRatio) from the Weimar Jazz Database. Only two of those are slower than 110 BPM and five are faster than 265, so treat both ends as estimates. Individual drummers differ: Art Blakey measures around 77% at medium tempos. [Nelias and colleagues (2022)](https://www.nature.com/articles/s42005-022-00995-z) studied soloists delaying beat notes while coordinating the offbeats with the rhythm section. The authors distinguish this subtle effect from a more pronounced laid-back feel. [Research on performed samba](https://www.tandfonline.com/doi/full/10.1080/09298215.2020.1767655) illustrates how placement can vary by subdivision and style. Pulsework’s curves, tolerances and exercises are practice choices. Real performances vary by musician, ensemble and repertoire.
 
 ## Replay your performance
 
