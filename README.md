@@ -124,7 +124,7 @@ The score and click have independent swing controls. At 50% the midpoint is stra
 
 ## Timing and storage
 
-MIDI event timestamps are compared with the Web Audio output timeline. The nearest unclaimed onset for that hand within 150 ms is matched. The default on-time tolerance is ±40 ms. Accuracy counts on-time hits divided by matched notes, missed notes and extras combined. Signed offset averages matched notes only. Use mean absolute error in Details to spot early and late errors that cancel out. Very dense rhythms can create ambiguous matches.
+MIDI event timestamps are compared with the Web Audio output timeline. The nearest unclaimed onset for that hand within 150 ms is matched. The default on-time tolerance is ±40 ms. Change it under **Feel** above the staff. Without a delay the value applies to every pattern. A feel with a delay keeps its own tolerance. Accuracy counts on-time hits divided by matched notes, missed notes and extras combined. Signed offset averages matched notes only. Use mean absolute error in Details to spot early and late errors that cancel out. Very dense rhythms can create ambiguous matches.
 
 Use wired audio and keep the tab visible. Switching tabs stops playback. Adjust compensation in settings if the hardware introduces a known delay. Positive values subtract delay from input timestamps.
 
