@@ -1052,6 +1052,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         ramp: {enabled:false, step:5, every:4, cap:160},
         lead: 1,
         repeatLead: false,
+        playhead: true,
         arm: false,
         splitFeedback: false,
         loop: true,
@@ -1169,7 +1170,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             D.lead,
             "D.lead=+this.value;save();leadControls()",
             "leadLength",
-          )}</div><div class="loopPair">${btn("repeat", "Loop", "setLoop();this.classList.toggle('on',D.loop);save()", D.loop ? "on" : "")}${regionButton()}</div><label class="repeatLead" title="Play the selected lead-in before each loop"><input type="checkbox" id="repeatLead" ${D.repeatLead ? "checked" : ""} onchange="D.repeatLead=this.checked;save()">Repeat lead-in</label></div></section>
+          )}</div><div class="loopPair">${btn("repeat", "Loop", "setLoop();this.classList.toggle('on',D.loop);save()", D.loop ? "on" : "")}${regionButton()}</div><label class="repeatLead" title="Play the selected lead-in before each loop"><input type="checkbox" id="repeatLead" ${D.repeatLead ? "checked" : ""} onchange="D.repeatLead=this.checked;save()">Repeat lead-in</label><label class="repeatLead" title="Show a line that moves along the notes while playing"><input type="checkbox" id="playhead" ${D.playhead ? "checked" : ""} onchange="D.playhead=this.checked;save();this.blur()">Moving line</label></div></section>
 <div class="below"><section class="card pad" id="metro"></section><section class="card pad"><div class="row space wrap"><h2 class="row">${I("activity")} Timing feedback</h2><div class="row">
 <div id="viewModes" role="group" aria-label="Timing display">
 <button class="ghost" id="combinedView" onclick="setFeedbackView(false)">Combined</button>
@@ -2838,7 +2839,8 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
             cur = $("cursor"),
             sw = [...R.parts].some((h) => P[h][index].length % 2 === 0) ? gridSwing(R.feel,R.bpm) / 100 : 0.5,
             X = x + 13 + w * (f < sw ? (0.5 * f) / sw : 0.5 + (0.5 * (f - sw)) / (1 - sw));
-          cur.setAttribute("opacity", 1);
+          // Hidden or not, it still drives scrolling on narrow screens.
+          cur.setAttribute("opacity", D.playhead ? 1 : 0);
           cur.setAttribute("transform", "translate(" + X + " 0)");
           let el = $("score");
           X *= cur.ownerSVGElement.clientWidth / cur.ownerSVGElement.viewBox.baseVal.width;

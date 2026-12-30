@@ -12,6 +12,8 @@
 
 For a break between passes, select a lead-in length, enable **Loop** and check **Repeat lead-in** before starting. Start, Practice and Listen will repeat the same count-in between passes. Each reset shows the bar and beat, then restarts the custom click at its first step. There are no targets during the reset. Early and late hits can still match a target within 150 ms of the boundary. Leave the checkbox off for continuous looping.
 
+Uncheck **Moving line** to hide the line that follows the notes, so you rely on your ears instead. It can be switched while playing. The metronome steps and note results stay visible.
+
 ## Building speed
 
 Set your starting BPM, then open **Auto tempo** above the score. Choose the increase, how many complete loops to play at each speed and a maximum BPM. For example, start at 80 and increase by 5 every 3 loops up to 100. Loops 1–3 play at 80, loops 4–6 at 85 and so on. The last increase stops at the limit. Playback continues until you stop.
