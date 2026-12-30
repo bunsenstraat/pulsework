@@ -1163,7 +1163,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         $("main").innerHTML =
           `<div class="row space title wrap"><div><div class="row"><h1>${esc(P.name)}</h1>${btn("chevron-down", "", "nav(1)", "tiny ghost", "Choose pattern")}</div><div class="row muted" style="margin-top:5px"><span class="tag">${esc(P.style)}</span>${P.b}/${P.d} · ${bars()} bar${bars() > 1 ? "s" : ""} · ${partControl()}${P.swing !== 50 && (!P.feel || P.feel.grid==="manual") ? " · Swing " + P.swing + "%" : ""}</div></div><div class="row">${btn(edit ? "check" : "pencil", edit ? "Done" : "Edit pattern", "toggleEdit()", edit ? "on" : "")}${btn("bookmark", "Save", "savePattern()")}${btn("plus", "New", "newPattern()", "primary")}</div></div>
 <section class="card"><div class="row space wrap scorebar"><div class="row wrap"><div class="pill" id="state"></div><div class="row" id="takeControls"></div></div><div class="row wrap"><button aria-label="Feel" id="feelButton" onclick="feelSetup()"></button><button id="autoTempo" onclick="tempoSetup()"></button><div id="pager" class="row"></div></div></div><div class="score" id="score"></div><div id="noteAnalysis" hidden></div><div class="edit pad" id="editor" ${edit ? "" : "hidden"}></div><div class="transport row">
-${btn("play", "Start", "start('practice')", "primary").replace("<button", '<button id="play"')}${btn("headphones", "Listen", "start('listen')").replace("<button", '<button id="listen"')}<span class="divider"></span>
+${btn("play", "Start", "start('practice')", "primary").replace("<button", '<button id="play"')}${btn("music-2", "Practice", "start('practice',true)").replace("<button", '<button id="guided"')}${btn("headphones", "Listen", "start('listen')").replace("<button", '<button id="listen"')}<span class="divider"></span>
 <div class="row"><div class="group">${btn("minus", "", "tempo((run?.bpm ?? D.bpm)-1)", "", "Slower")}<input type="number" aria-label="Tempo" id="bpm" value="${D.bpm}" onchange="tempo(this.value)">${btn("plus", "", "tempo((run?.bpm ?? D.bpm)+1)", "", "Faster")}</div><small>BPM</small></div><input class="grow tempo" aria-label="Tempo slider" type="range" min="20" max="320" id="speed" value="${D.bpm}" oninput="tempo(this.value)"><span class="divider"></span><div class="row"><label>Lead-in</label>${sel(
             arr(17, (i) => [i, i === 0 ? "None" : i + " bar" + (i === 1 ? "" : "s")]),
             D.lead,
@@ -1606,7 +1606,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       function help() {
         dialog(
           "Practice guide",
-          `<p>Connect a piano with MIDI or tap F and J. In two-hand mode notes below the split go left, the split and above go right. In single-hand mode any piano key works. Only attacks are scored.</p><p>Choose Right only or Left only below the title before starting a two-hand exercise. Use the usual side of the MIDI split or its F/J key. The dimmed hand is silent and ignored. The editor always works on the full pattern.</p><p>After Practice, percentages under the notes show how often each was on time across passes. Green means at least 80% on time. Other colors show the most frequent error, with purple for ties. Select any scored note or step through the priority list. Loop this spot includes a beat on either side when available. Extra hits count toward overall accuracy only.</p><p>In Timing feedback, switch between Combined and Split at any time. Split keeps independent timing trails and results for each hand.</p><p>Listen plays the target with a high right-hand and low left-hand sound. Start plays only the click. BPM counts the denominator unit. Lead-in always marks each beat, even with clicks muted. Enable Loop and Repeat lead-in before starting to count in again between passes. Reset taps are unscored except for notes within the timing window of a target.</p><p>Region selects a passage for Practice and Listen. Pick its first and last beats or tap a whole bar. Turn Loop off for one pass. Full pattern clears the selection. Editor recording always uses the complete pattern.</p><p>In Edit pattern, tap a written note to toggle its accent, or use Accent on the grid. Listen emphasizes these hits. Matched MIDI notes show the velocity contrast by hand. Timing accuracy is independent of dynamics.</p><p>Edit the grid to write notes. Set a different division on each beat with its number. Swing delays the midpoint of each beat for even divisions. Click swing is independent.</p><p>Feedback uses the nearest available target for that hand. Negative values are early. Accuracy includes misses and extra notes. Use wired audio and adjust input compensation in Settings if needed.</p><p>Changing tempo or editing the score stops a take. Click edits work during playback. Your draft, library and history stay in this browser.</p>`,
+          `<p>Connect a piano with MIDI or tap F and J. In two-hand mode notes below the split go left, the split and above go right. In single-hand mode any piano key works. Only attacks are scored.</p><p>Choose Right only or Left only below the title before starting a two-hand exercise. Use the usual side of the MIDI split or its F/J key. The dimmed hand is silent and ignored. The editor always works on the full pattern.</p><p>After Practice, percentages under the notes show how often each was on time across passes. Green means at least 80% on time. Other colors show the most frequent error, with purple for ties. Select any scored note or step through the priority list. Loop this spot includes a beat on either side when available. Extra hits count toward overall accuracy only.</p><p>In Timing feedback, switch between Combined and Split at any time. Split keeps independent timing trails and results for each hand.</p><p>Listen plays the target with a high right-hand and low left-hand sound. Practice plays the same sounds while scoring you, so you can learn the pattern along with it. Start plays only the click. BPM counts the denominator unit. Lead-in always marks each beat, even with clicks muted. Enable Loop and Repeat lead-in before starting to count in again between passes. Reset taps are unscored except for notes within the timing window of a target.</p><p>Region selects a passage for Practice and Listen. Pick its first and last beats or tap a whole bar. Turn Loop off for one pass. Full pattern clears the selection. Editor recording always uses the complete pattern.</p><p>In Edit pattern, tap a written note to toggle its accent, or use Accent on the grid. Listen emphasizes these hits. Matched MIDI notes show the velocity contrast by hand. Timing accuracy is independent of dynamics.</p><p>Edit the grid to write notes. Set a different division on each beat with its number. Swing delays the midpoint of each beat for even divisions. Click swing is independent.</p><p>Feedback uses the nearest available target for that hand. Negative values are early. Accuracy includes misses and extra notes. Use wired audio and adjust input compensation in Settings if needed.</p><p>Changing tempo or editing the score stops a take. Click edits work during playback. Your draft, library and history stay in this browser.</p>`,
         );
       }
       let layout = [];
@@ -2556,9 +2556,10 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         score();
         $("state").textContent = "Recording · " + R.count + " attacks";
       }
-      async function start(mode) {
+      // Guided practice is scored like Start, but the pattern sounds along with the click.
+      async function start(mode, guided=false) {
         if (run) {
-          let same = run.mode === mode || run.mode === "record";
+          let same = run.mode === mode && run.guided === guided || run.mode === "record";
           stop();
           if (same) return;
         }
@@ -2582,6 +2583,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           leadBeats = leadBars * P.b;
         run = {
           mode,
+          guided,
           parts,
           // Transport beats are relative to the passage. Offset only at score lookups.
           first, length, region,
@@ -2605,7 +2607,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           l: stats(),
           all: stats(),
           marks: [],
-          last: "Play along with the click",
+          last: guided ? "Play along with the pattern" : "Play along with the click",
           round: 0,
           placed: -1,
           done: 0,
@@ -2628,13 +2630,17 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         leadControls();
         takeControls();
         let m = run?.mode;
+        const guided=!!run?.guided, starting=m==="record" || m==="practice" && !guided;
         if ($("practicePart")) $("practicePart").disabled=!!run;
         $("regionButton").disabled=!!run;
-        $("play").setAttribute("aria-label", m === "practice" || m === "record" ? "Stop" : "Start");
+        $("play").setAttribute("aria-label", starting ? "Stop" : "Start");
+        $("guided").setAttribute("aria-label", guided ? "Stop" : "Practice");
         $("listen").setAttribute("aria-label", m === "listen" ? "Stop" : "Listen");
-        $("play").title = $("play").getAttribute("aria-label");
+        $("play").title = starting ? "Stop" : "Start · play with the click only";
+        $("guided").title = guided ? "Stop" : "Practice · play along with the pattern";
         $("listen").title = $("listen").getAttribute("aria-label");
-        $("play").innerHTML = m === "practice" || m === "record" ? I("square") + "Stop" : I("play") + "Start";
+        $("play").innerHTML = starting ? I("square") + "Stop" : I("play") + "Start";
+        $("guided").innerHTML = guided ? I("square") + "Stop" : I("music-2") + "Practice";
         $("listen").innerHTML = m === "listen" ? I("square") + "Stop" : I("headphones") + "Listen";
         $("state").innerHTML =
           '<span class="dot" style="background:' +
@@ -2690,7 +2696,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         }
         let heard = clock();
         for (let a of R.targets) {
-          if (R.mode === "listen" && !a.sent && a.time < now + 0.065) {
+          if ((R.mode === "listen" || R.guided) && !a.sent && a.time < now + 0.065) {
             a.sent = true;
             tone(a.time, a.h === "r" ? 659 : 330, a.accent ? .48 : .31, a.accent ? .22 : .16, "triangle");
           }
@@ -2800,7 +2806,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
               ? "Ready"
               : counting
               ? `${b < 0 ? "Lead-in" : "Reset"} · Bar ${1 + Math.floor(count / P.b)}/${R.leadBeats / P.b} · Beat ${1 + count % P.b}/${P.b}`
-              : (R.mode === "listen" ? "Listening" : R.mode === "record" ? "Recording" : "Practicing") +
+              : (R.mode === "listen" ? "Listening" : R.mode === "record" ? "Recording" : R.guided ? "Practicing with pattern" : "Practicing") +
                 " · Loop " +
                 (1 + Math.floor(b / R.cycle)) +
                 (R.region ? " · Bar "+(1+Math.floor(index/P.b)) : "")+
@@ -2875,6 +2881,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
             endBpm: R.endBpm || D.bpm,
             replayId: R.take?.id,
             solo: R.solo,
+            guided: R.guided || undefined,
             range: R.region ? regionText(R.region) : undefined,
             parts: R.parts,
             all: R.all,
@@ -2973,7 +2980,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         let R = i == null ? (run?.mode === "practice" ? run : last) : D.history[i];
         dialog(
           "Take breakdown",
-          `<p>${esc(R.name || P.name)}${R.solo?" · "+soloLabel(R.solo):""}${R.range?" · "+esc(R.range):R.region?" · "+regionText(R.region):""} · ${tempoRange(R)} BPM · ±${R.tol || D.tol} ms</p>${feelReport(R)}${dynamicsReport(R)}<div class="scroll"><table><tr><th></th><th>Left</th><th>Right</th><th>Total</th></tr>${map(["Accuracy", "On time", "Early", "Late", "Missed", "Extra", "Avg. offset", "Avg. absolute error"], (k, i) => `<tr><td style="color:${i===2?timingColors.early:i===3?timingColors.late:"inherit"}">` + k + "</td>" + map([R.l, R.r, R.all], (s) => "<td>" + [accuracy(s), s.ok, s.early, s.late, s.miss, s.extra, mean(s), played(s) ? Math.round(s.abs / played(s)) + " ms" : "—"][i] + "</td>") + "</tr>")}</table></div><p class="sub">Accuracy = on-time hits divided by all scored targets plus extra notes. Hits beyond ±150 ms are unmatched.</p>`,
+          `<p>${esc(R.name || P.name)}${R.solo?" · "+soloLabel(R.solo):""}${R.guided?" · With pattern":""}${R.range?" · "+esc(R.range):R.region?" · "+regionText(R.region):""} · ${tempoRange(R)} BPM · ±${R.tol || D.tol} ms</p>${feelReport(R)}${dynamicsReport(R)}<div class="scroll"><table><tr><th></th><th>Left</th><th>Right</th><th>Total</th></tr>${map(["Accuracy", "On time", "Early", "Late", "Missed", "Extra", "Avg. offset", "Avg. absolute error"], (k, i) => `<tr><td style="color:${i===2?timingColors.early:i===3?timingColors.late:"inherit"}">` + k + "</td>" + map([R.l, R.r, R.all], (s) => "<td>" + [accuracy(s), s.ok, s.early, s.late, s.miss, s.extra, mean(s), played(s) ? Math.round(s.abs / played(s)) + " ms" : "—"][i] + "</td>") + "</tr>")}</table></div><p class="sub">Accuracy = on-time hits divided by all scored targets plus extra notes. Hits beyond ±150 ms are unmatched.</p>`,
         );
       }
       window.onkeyup = e => noteUp(e.code,e.timeStamp);
@@ -3176,7 +3183,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         let a = D.history.filter((r) => !name || r.name === name);
         $("takes").innerHTML = !a.length
           ? '<div class="card pad">Complete a practice take to see your progress here.</div>'
-          : `<div class="card pad"><h2>Accuracy · last ${Math.min(a.length, 30)} takes</h2><div style="height:130px;display:flex;align-items:end;gap:6px;margin:20px 0">${map(a.slice(0, 30).reverse(), (r) => `<button style="max-width:65px;flex:1;min-width:3px;padding:0;background:#7656ed;height:${Math.max(3, parseInt(accuracy(r.all)))}%" title="${esc(r.name)} · ${accuracy(r.all)} · ${tempoRange(r)} BPM" onclick="details(${D.history.indexOf(r)})"></button>`)}</div>${row("<small>Oldest</small><small>Latest</small>", "space")}</div><div class="card section scroll"><table><tr><th>Date</th><th>Pattern</th><th>BPM</th><th>Accuracy</th><th>Avg. offset</th><th>Missed</th><th>Extra</th><th></th></tr>${map(a, (r) => `<tr><td>${new Date(r.date).toLocaleString()}</td><td>${esc(r.name)}${r.solo?" · "+soloLabel(r.solo):""}${r.range?" · "+esc(r.range):""}</td><td>${tempoRange(r)}</td><td>${accuracy(r.all)}</td><td>${mean(r.all)}</td><td>${r.all.miss}</td><td>${r.all.extra}</td><td><div class="row">${r.hasScore?btn("music-2","Score","openNoteHistory("+D.history.indexOf(r)+")","ghost link"):""}${recentTakes.some(t=>t.id===r.replayId)?btn("headphones","Replay","openReplay("+r.replayId+")","ghost link"):""}${btn("activity", "Details", "details(" + D.history.indexOf(r) + ")", "ghost link")}</div></td></tr>`)}</table></div>`;
+          : `<div class="card pad"><h2>Accuracy · last ${Math.min(a.length, 30)} takes</h2><div style="height:130px;display:flex;align-items:end;gap:6px;margin:20px 0">${map(a.slice(0, 30).reverse(), (r) => `<button style="max-width:65px;flex:1;min-width:3px;padding:0;background:#7656ed;height:${Math.max(3, parseInt(accuracy(r.all)))}%" title="${esc(r.name)} · ${accuracy(r.all)} · ${tempoRange(r)} BPM" onclick="details(${D.history.indexOf(r)})"></button>`)}</div>${row("<small>Oldest</small><small>Latest</small>", "space")}</div><div class="card section scroll"><table><tr><th>Date</th><th>Pattern</th><th>BPM</th><th>Accuracy</th><th>Avg. offset</th><th>Missed</th><th>Extra</th><th></th></tr>${map(a, (r) => `<tr><td>${new Date(r.date).toLocaleString()}</td><td>${esc(r.name)}${r.solo?" · "+soloLabel(r.solo):""}${r.guided?" · With pattern":""}${r.range?" · "+esc(r.range):""}</td><td>${tempoRange(r)}</td><td>${accuracy(r.all)}</td><td>${mean(r.all)}</td><td>${r.all.miss}</td><td>${r.all.extra}</td><td><div class="row">${r.hasScore?btn("music-2","Score","openNoteHistory("+D.history.indexOf(r)+")","ghost link"):""}${recentTakes.some(t=>t.id===r.replayId)?btn("headphones","Replay","openReplay("+r.replayId+")","ghost link"):""}${btn("activity", "Details", "details(" + D.history.indexOf(r) + ")", "ghost link")}</div></td></tr>`)}</table></div>`;
       }
       render();
     </script>
