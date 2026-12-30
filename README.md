@@ -6,17 +6,17 @@
 
 1. Connect your piano over USB. Open **Connect MIDI**, grant permission and play a note to check the input. Without MIDI, tap **F** for left and **J** for right.
 2. Choose a pattern in **Library**. Try **Charleston** for a single hand or **Bossa Nova** for both.
-3. **Listen** plays the written accents. Set the BPM and lead-in, then press **Start** or Space to practice. A beat is one denominator unit. The lead-in sounds even if the practice click is off.
+3. **Listen** plays the written accents. Set the BPM and lead-in, then press **Practice** to play along with the pattern while your timing is scored. When you know it, press **Start** or Space to play with just the click. A beat is one denominator unit. The lead-in sounds even if the practice click is off.
 4. In two-hand mode play below the split for the left hand and at or above it for the right. The default split is middle C, MIDI note 60. Single-hand patterns accept any pitch. Only attacks are evaluated.
 5. Turn off Loop to finish at the end of the current pass. Open **Progress** to compare takes and inspect each hand.
 
-For a break between passes, select a lead-in length, enable **Loop** and check **Repeat lead-in** before starting. Practice and Listen will repeat the same count-in between passes. Each reset shows the bar and beat, then restarts the custom click at its first step. There are no targets during the reset. Early and late hits can still match a target within 150 ms of the boundary. Leave the checkbox off for continuous looping.
+For a break between passes, select a lead-in length, enable **Loop** and check **Repeat lead-in** before starting. Start, Practice and Listen will repeat the same count-in between passes. Each reset shows the bar and beat, then restarts the custom click at its first step. There are no targets during the reset. Early and late hits can still match a target within 150 ms of the boundary. Leave the checkbox off for continuous looping.
 
 ## Building speed
 
 Set your starting BPM, then open **Auto tempo** above the score. Choose the increase, how many complete loops to play at each speed and a maximum BPM. For example, start at 80 and increase by 5 every 3 loops up to 100. Loops 1–3 play at 80, loops 4–6 at 85 and so on. The last increase stops at the limit. Playback continues until you stop.
 
-Practice and Listen use this setting. With Repeat lead-in enabled, the reset clicks introduce the upcoming tempo. Stopping restores the initial speed. Progress shows the starting and final playing speeds for the take. Tap the tempo summary to change or disable it before the next take.
+Start, Practice and Listen use this setting. With Repeat lead-in enabled, the reset clicks introduce the upcoming tempo. Stopping restores the initial speed. Progress shows the starting and final playing speeds for the take. Tap the tempo summary to change or disable it before the next take.
 
 Early notes are blue, on-time notes green, late notes orange and missed notes pink. On the timing display, the upper row shows right-hand hits and the lower row shows left-hand hits.
 
@@ -30,18 +30,20 @@ When recording into the editor, optionally set a velocity threshold from 1 to 12
 
 ## Review weak notes
 
-After Practice stops, the score shows the percentage of attempts that landed inside the target window for each written onset. The right and left hands are scored separately. Black notes were not evaluated. Green means at least 80% on time. Below 80%, the most common error determines the color. Blue means early, orange means late, pink means missed, and purple means multiple error types tied.
+After Start or Practice stops, the score shows the percentage of attempts that landed inside the target window for each written onset. The right and left hands are scored separately. Black notes were not evaluated. Green means at least 80% on time. Below 80%, the most common error determines the color. Blue means early, orange means late, pink means missed, and purple means multiple error types tied.
 
 Select a note to see the attempt count, early and late hits, misses, average offset from the target and timing spread. Spread is the standard deviation of matched offsets. Extra hits affect overall accuracy without being assigned to a written note. The targets include swing, tempo changes and intentional placement. Only completed judgments count when you stop partway through a pass.
 
 The first suggestion favors repeated trouble over isolated errors by ranking each note by its number of errors divided by attempts plus one. The arrows step through that ranking. **Loop this spot** prepares the selected beat with a beat on either side when available, within your current practice region. Press **Start** when ready.
+
+Progress marks takes played with **Practice** as “With pattern”, since hearing the rhythm makes it easier to match.
 
 **Progress → Score** reopens snapshots of the last 30 scored takes in this browser, even without Record take enabled. Older entries from before this feature have summary statistics only.
 
 ## Loop a passage
 
 1. While stopped, open **Region** beside **Loop**. Tap a bar label for a whole bar, or tap the first and last beats of a passage. The second beat you choose is included. For a single beat, tap once and apply. The numbered fields work across longer scores.
-2. Select **Apply region**. The shaded passage becomes the target for Practice and Listen. A label such as **1.4–2.2** means bar 1 beat 4 through bar 2 beat 2. Use the same button to change the selection. Turn Loop off to finish after one pass, or choose **Full pattern** to clear the selection.
+2. Select **Apply region**. The shaded passage becomes the target for Start, Practice and Listen. A label such as **1.4–2.2** means bar 1 beat 4 through bar 2 beat 2. Use the same button to change the selection. Turn Loop off to finish after one pass, or choose **Full pattern** to clear the selection.
 3. Give any region a name before applying it to keep several shortcuts. Save or update your library pattern to retain the named regions and active selection. Library export includes them.
 
 Each pass counts once toward Auto tempo and alternating feel exercises. Reset bars use the selected lead-in length. The custom click begins at the corresponding beat in the score and repeats from that position for each pass. Practice recordings and timing results cover only the selected passage. The pattern editor and its Record button still operate on the complete pattern.
