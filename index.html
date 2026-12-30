@@ -1253,6 +1253,13 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           slider.title=linked(f)?"Controlled by Feel":"Click swing";
         }
       }
+      // Learning steps for playing behind. Tolerance always stays below the delay, so
+      // landing on the click counts as early and a pass really means playing behind.
+      const learnSteps = {
+        learn1:{ms:60,tolerance:40},
+        learn2:{ms:50,tolerance:30},
+        learn3:{ms:45,tolerance:20}
+      };
       let draftFeel, demoBus, demoTimer;
       function stopDemo(){
         clearTimeout(demoTimer);
@@ -1267,12 +1274,15 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           adaptive:{grid:"auto"},
           jazz:{grid:"auto",placement:"beat",scale:true,hand:"r"},
           relaxed:{grid:"straight",placement:"phrase",ms:25,hand:"r"}
-        }[preset]);
+        }[preset]||{grid:"auto",placement:"beat",hand:"r",...learnSteps[preset]});
         const f=draftFeel;
+        const presetButtons=a=>`<div class="row wrap" style="gap:5px">${map(a,([k,t])=>btn("",t,"feelSetup('"+k+"')","presetFeel").replace("<button",`<button data-feel="${k}"`))}</div>`;
         const field=(title,opts,k)=>`<label>${title}${sel(opts,f[k],"draftFeel."+k+"=this.value;feelPreview()",k)}</label>`;
         const check=(title,k)=>`<label class="repeatLead" style="display:flex;flex:auto"><input style="width:16px" type="checkbox" id="f-${k}" ${f[k]?"checked":""} onchange="draftFeel.${k}=this.checked;feelPreview()">${title}</label>`;
         dialog("Feel & placement",`
-          <div class="row wrap" style="gap:5px">${map([["manual","Manual"],["adaptive","Adaptive swing"],["jazz","Jazz solo"],["relaxed","Laid-back straight"]],([k,t])=>btn("",t,"feelSetup('"+k+"')","presetFeel"))}</div>
+          ${presetButtons([["manual","Manual"],["adaptive","Adaptive swing"],["jazz","Jazz solo"],["relaxed","Laid-back straight"]])}
+          <div class="stack" style="margin:0;gap:6px"><small>Learn to play behind the beat</small>
+          ${presetButtons([["learn1","1 · Lean way back"],["learn2","2 · Settle in"],["learn3","3 · Tighten up"]])}</div>
           <div id="feelPlot"></div>
           <div class="row wrap">${field("Subdivision", [["manual","As written · "+P.swing+"%"],["auto","Adaptive swing"],["straight","Straight · 50%"]],"grid")}
           ${field("Play behind", [["none","Off"],["beat","Beat notes only"],["phrase","Entire phrase"]],"placement")}
@@ -1280,7 +1290,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           <div id="placeOptions" class="stack" style="margin:0;gap:12px">
             <div class="row wrap">
               <label>Delay (ms)<input id="delayAmt" type="number" min="5" max="85" value="${f.ms}" onchange="draftFeel.ms=this.value=num(this.value,5,85);feelPreview()"></label>
-              <label>Target ± ms<input id="feelTol" type="number" min="3" max="40" value="${f.tolerance}" onchange="draftFeel.tolerance=this.value=num(this.value,3,40);feelPreview()"></label>
+              <label>Tolerance ± ms<input id="feelTol" type="number" min="3" max="40" value="${f.tolerance}" onchange="draftFeel.tolerance=this.value=num(this.value,3,40);feelPreview()"></label>
               ${check("Auto delay","scale")}
             </div>
             ${check("Alternate loops · on grid, then behind","alternate")}
@@ -1294,8 +1304,9 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       function feelPreview(){
         stopDemo();
         const f=draftFeel, bpm=D.bpm, s=gridSwing(f,bpm), shift=delayMs(f,bpm), delay=shift*bpm/60000;
-        const choice = !activeFeel(f)?0:f.grid==="auto"?(f.placement==="beat"?2:placing(f)?-1:1):f.grid==="straight"&&f.placement==="phrase"?3:-1;
-        document.querySelectorAll(".presetFeel").forEach((el,i)=>el.classList.toggle("on",i===choice));
+        const step=f.grid==="auto"&&f.placement==="beat"&&!f.scale&&Object.keys(learnSteps).find(k=>learnSteps[k].ms===f.ms&&learnSteps[k].tolerance===f.tolerance);
+        const choice = !activeFeel(f)?"manual":f.grid==="auto"?(f.placement==="beat"?(f.scale?"jazz":step):placing(f)?"":"adaptive"):f.grid==="straight"&&f.placement==="phrase"?"relaxed":"";
+        document.querySelectorAll(".presetFeel").forEach(el=>el.classList.toggle("on",el.dataset.feel===choice));
         $("placeOptions").hidden=!placing(f);
         $("delayAmt").disabled=f.scale;
         $("delayAmt").value=f.scale?shift:f.ms;
@@ -1309,7 +1320,8 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         ${ticks(positions,8,"#948fae")}${ticks(positions.map((x,i)=>x+(i%2&&f.placement==="beat"?0:delay)),42,"#6545df")}</svg>
         <div class="sub">${f.grid==="auto"?"120 → 71%　·　180 → 69%　·　240 → 65%　·　300 → 55%":"Eighth-note example · "+(placing(f)?"+"+shift+" ms behind":"no delay")}</div></div>`;
         $("feelHint").textContent=(f.placement==="beat"?"Let each beat land "+shift+" ms behind. Meet the offbeats exactly. Dense grids may shorten the delay.":f.placement==="phrase"?"Keep the spacing intact. Place every note "+shift+" ms behind without slowing down.":"Adaptive swing moves even subdivisions toward straight as tempo rises. Odd divisions stay even.")+
-          (placing(f)?" Scoring uses ±"+f.tolerance+" ms around each target.":"")+
+          (placing(f)?" Scoring uses ±"+f.tolerance+" ms around each target"+(f.tolerance<shift?", so "+(shift-f.tolerance)+" to "+(shift+f.tolerance)+" ms after the "+(f.placement==="beat"?"beat":"grid")+" is on time.":"."):"")+
+          (step&&bpm>100?" This step works best at 60 to 100 BPM.":"")+
           (placing(f)&&f.tolerance>=shift?" Reduce tolerance to distinguish the delay.":"")+
           (P.d!==4?" Each BPM unit is one 1/"+P.d+" note.":"");
       }
