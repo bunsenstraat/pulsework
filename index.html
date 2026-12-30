@@ -1207,9 +1207,15 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       const clickSwing=(f,bpm)=>linked(f)?gridSwing(f,bpm):D.ms;
       const selectedHand=(f,h)=>P.hands!=="rl"||f.hand==="both"||f.hand===h;
       const handTag=f=>P.hands==="rl"&&f.hand!=="both"?f.hand.toUpperCase()+"H":"";
+      // Auto delay shrinks from 7.5% of a beat at 150 BPM to 4% at 300. A fixed share
+      // would push delayed beats past the midpoint at fast tempos and reverse the swing.
+      function autoDelay(bpm){
+        const share=7.5-3.5*Math.min(1,Math.max(0,(bpm-150)/150));
+        return Math.min(45,Math.round(share*600/bpm));
+      }
       function delayMs(f,bpm){
         if(!placing(f))return 0;
-        return f.scale ? Math.min(45,Math.round(4500/bpm)) : f.ms;
+        return f.scale ? autoDelay(bpm) : f.ms;
       }
       const neutralPass=(f,pass)=>placing(f)&&f.alternate&&pass%2===0;
       function feelName(f,bpm,pass=0) {
