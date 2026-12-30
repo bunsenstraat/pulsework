@@ -62,6 +62,20 @@ Use **Record** to replace or overdub one pass. Each note snaps to the nearest gr
 
 Open **Feel** above the staff. Choose **Compare** to hear a two-note exercise for four beats before and four beats after the change. With placement enabled the comparison keeps the subdivision fixed so you can focus on the delay. **Apply feel** changes the current exercise. **Save** keeps these settings with the pattern. Choose **Manual** and apply to restore your original swing values.
 
+### Learn to play behind the beat
+
+New to this? Work through the presets in order at 60–100 BPM. Move on when most notes are on time for a few loops.
+
+| Step | Delay | Tolerance | On time after the beat |
+| --- | --- | --- | --- |
+| Adaptive swing | none | your normal setting | on the beat |
+| 1 · Lean way back | 60 ms | ±40 ms | 20–100 ms |
+| 2 · Settle in | 50 ms | ±30 ms | 20–80 ms |
+| 3 · Tighten up | 45 ms | ±20 ms | 25–65 ms |
+| Jazz solo | follows the tempo | ±12 ms | follows the tempo |
+
+Start with Adaptive swing until the offbeats feel settled. Steps 1 to 3 then exaggerate the delay and narrow it down. Playing exactly on the click counts as early in every step, so an on-time note means you really played behind. Keep meeting the band on the offbeats.
+
 ### Three listening exercises
 
 Search the Library for “Feel”. Use wired audio. Check input compensation with a familiar on-beat exercise before training small offsets. Keep compensation fixed while practicing placement.
