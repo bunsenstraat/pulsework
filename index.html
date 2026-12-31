@@ -1062,6 +1062,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         playhead: true,
         handSound: {r:"Classic", l:"Classic"},
         kit: {},
+        ownBeat: null,
         arm: false,
         splitFeedback: false,
         loop: true,
@@ -2111,6 +2112,28 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         D.metro = change(D.metro);
         D.kit = kit;
       }
+      // Ready-made beats in eighths. Digits are level IDs. "auto" takes the jazz swing for the tempo.
+      const grooves = [
+        {name:"Jazz ride", swing:"auto", kit:{Ride:["10","11","10","11"], "Hi-hat":["00","10","00","10"], Kick:["30","30","30","30"]}},
+        {name:"Shuffle", swing:67, kit:{"Hi-hat":["14","14","14","14"], Snare:["00","10","00","10"], Kick:["10","00","10","00"]}},
+        {name:"Bossa nova", swing:50, kit:{"Hi-hat":Array(8).fill("44"), Rim:["10","01","00","10","00","10","01","00"], Kick:["10","04","10","04","10","04","10","04"]}},
+        {name:"Jazz waltz", swing:"auto", kit:{Ride:["10","11","10"], "Hi-hat":["00","10","00"], Kick:["30","00","00"]}}
+      ].map(g => ({...g, metro:g.kit["Hi-hat"].map(()=>"00")}));
+      const sameBeat = (g) => String(g.metro) === String(D.metro) && Object.keys(drums).every(v => String(g.kit[v]||"") === String(D.kit[v]||""));
+      const currentGroove = () => grooves.findIndex(sameBeat);
+      function groovePicker() {
+        const fits = grooves.map((g,i)=>[i,g]).filter(([,g]) => g.metro.length % P.b === 0), on = currentGroove();
+        return fits.length || on >= 0 ? `<select aria-label="Groove" onchange="chooseGroove(+this.value)"><option value="-1">My beat</option>${map(fits,([i,g])=>`<option value="${i}" ${i===on?"selected":""}>${g.name}</option>`)}</select>` : "";
+      }
+      function chooseGroove(i) {
+        // Set aside a beat of your own, so My beat can bring it back.
+        if (currentGroove() < 0) D.ownBeat = {metro:copy(D.metro), kit:copy(D.kit), ms:D.ms};
+        const g = i < 0 ? D.ownBeat || {metro:arr(P.b,j=>j?"10":"20"), kit:{}, ms:50} : grooves[i];
+        D.metro = copy(g.metro);
+        D.kit = copy(g.kit);
+        D.ms = i < 0 ? g.ms : g.swing === "auto" ? suggestedSwing(D.bpm) : g.swing;
+        clickChange();
+      }
       function chooseVoice(v) {
         voice = v;
         metro();
@@ -2142,6 +2165,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         setVoiceBeats(D.metro.map((_,i)=>i===b?s.slice(0,j)+v+s.slice(j+1):voiceBeat(voice,i)));
         save();
         $("voices").innerHTML=voiceButtons();
+        $("groove").innerHTML=groovePicker();
         previewDrum(v);
         el.classList.replace("s"+s[j],"s"+v);
         el.innerHTML=stepMarks(b,j);
@@ -2180,6 +2204,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
               "if(+this.value){reshapeClick(a=>a.map(s=>fit(s,+this.value)));clickChange()}else clickSettings()",
             ) +
               sel(["Wood", "Tick", "Bell"], D.sound, "D.sound=this.value;save()") +
+              `<span id="groove">${groovePicker()}</span>` +
               row(
                 `<label>Swing</label><input aria-label="Click swing" type="range" min="50" max="80" value="${D.ms}" oninput="D.ms=+this.value;$('swing').textContent=this.value+'%';save()"><b id="swing">${D.ms}%</b>`,
                 "grow",
@@ -3158,6 +3183,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         if (old !== P.b) {
           D.metro = arr(P.b, (i) => (i ? "10" : "20"));
           D.kit = {};
+          D.ownBeat = null;
         }
         bar = P.region?Math.floor(P.region.start/P.b):0;
         last = null;
