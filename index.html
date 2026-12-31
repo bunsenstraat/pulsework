@@ -377,6 +377,12 @@
     #palette {gap:3px; margin-bottom:6px}
     #palette button {font-size:13px; padding:0 10px; height:30px}
     #palette button.on {background:var(--l); color:var(--v)}
+    #voices {gap:5px}
+    #voices button {font-size:13px; padding:0 11px; height:32px; gap:6px}
+    #voices i, .stepDots b {width:6px; height:6px; border-radius:50%; background:var(--c)}
+    .step button {position:relative}
+    .stepDots {position:absolute; left:0; right:0; bottom:4px; display:flex; justify-content:center; gap:2px}
+    .stepDots b {width:5px; height:5px; box-shadow:0 0 0 1px #fff}
     .step .s3 {background:#f8f6ff; border:1px dashed #c3b9ec}
     .step .s4 {background:#f0ecff; border-color:#ded6f7}
     .step .s5 {background:#342374; border-color:#342374}
@@ -1055,6 +1061,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         repeatLead: false,
         playhead: true,
         handSound: {r:"Classic", l:"Classic"},
+        kit: {},
         arm: false,
         splitFeedback: false,
         loop: true,
@@ -2079,6 +2086,43 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       ];
       const order = [0,3,4,1,2,5];
       let brush = -1;
+      // Each drum has its own row of levels, shaped exactly like the click in D.metro.
+      const drums = {Kick:"#d9480f", Snare:"#1971c2", "Hi-hat":"#0b8a6a", Ride:"#b7791f", Rim:"#c2255c"};
+      let voice = "Click";
+      const isDrum = () => voice !== "Click";
+      const voiceBeat = (v, i) => v === "Click" ? D.metro[i] : D.kit[v]?.[i] || "0".repeat(D.metro[i].length);
+      const levelName = (v) => isDrum() && +v === 1 ? "Normal" : levels[v].name;
+      const drumsAt = (i, j) => Object.keys(drums).filter(v => +voiceBeat(v,i)[j]);
+      const stepTitle = (i, j) => [["Click",D.metro[i][j]],...drumsAt(i,j).map(v=>[v,voiceBeat(v,i)[j]])]
+        .filter(a=>+a[1]).map(([v,n])=>v+": "+(v!=="Click"&&+n===1?"Normal":levels[n].name)).join(" · ") || "Off";
+      const stepMarks = (i, j) => {
+        const others = ["Click",...drumsAt(i,j)].filter(v => v!==voice && +voiceBeat(v,i)[j]);
+        return marksFor(voiceBeat(voice,i)[j]) + (others.length ? `<span class="stepDots">${map(others,v=>`<b style="--c:${drums[v]||"#6844e5"}"></b>`)}</span>` : "");
+      };
+      function setVoiceBeats(beats) {
+        if (!isDrum()) D.metro = beats;
+        else if (beats.some(s => /[1-5]/.test(s))) D.kit = {...D.kit,[voice]:beats};
+        else { const {[voice]:_, ...rest} = D.kit; D.kit = rest; }
+      }
+      // Keep every drum row the same shape as the click when beats or subdivisions change.
+      function reshapeClick(change) {
+        const kit = {};
+        for (const v of Object.keys(D.kit)) kit[v] = change(D.metro.map((_,i)=>voiceBeat(v,i)));
+        D.metro = change(D.metro);
+        D.kit = kit;
+      }
+      function chooseVoice(v) {
+        voice = v;
+        metro();
+        previewDrum(1);
+      }
+      async function previewDrum(level) {
+        const v = voice;
+        if (run || !isDrum() || !+level) return;
+        ctx ??= new AudioContext({latencyHint:"interactive"});
+        await ctx.resume();
+        if (!run) drumTone(ctx.currentTime+.03,v,D.vol*.003*levels[level].gain,ctx.destination);
+      }
       function marksFor(v) {
         const rank = order.indexOf(+v);
         return rank ? '<i style="height:' + (rank * 5 + 2) + 'px"></i>' : '<i></i>';
@@ -2092,17 +2136,23 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         }
       }
       function flipClick(b,j,el) {
-        const s=D.metro[b], v=brush<0?order[(order.indexOf(+s[j])+1)%order.length]:brush;
-        D.metro[b]=s.slice(0,j)+v+s.slice(j+1);
+        // Drums start at a normal hit, since a first tap that gives a ghost note is easy to miss.
+        const s=voiceBeat(voice,b), steps=isDrum()?[0,1,2,5,3,4]:order,
+          v=brush<0?steps[(steps.indexOf(+s[j])+1)%steps.length]:brush;
+        setVoiceBeats(D.metro.map((_,i)=>i===b?s.slice(0,j)+v+s.slice(j+1):voiceBeat(voice,i)));
         save();
+        $("voices").innerHTML=voiceButtons();
+        previewDrum(v);
         el.classList.replace("s"+s[j],"s"+v);
-        el.innerHTML=marksFor(v);
-        el.title=levels[v].name;
+        el.innerHTML=stepMarks(b,j);
+        el.title=stepTitle(b,j);
       }
       function clickChange() {
         save();
         metro();
       }
+      const voiceButtons = () => map(["Click",...Object.keys(drums)], v =>
+        `<button class="${v===voice?"on":""}" aria-pressed="${v===voice}" onclick="chooseVoice('${v}')" style="--c:${drums[v]||"#6844e5"}">${(v==="Click"?D.metro:D.kit[v])?.some(s=>/[1-5]/.test(s))?"<i></i>":""}${v}</button>`);
       function metro() {
         let same = D.metro.every((s) => s.length === D.metro[0].length),
           div = same && D.metro[0].length <= 32 ? D.metro[0].length : 0;
@@ -2127,7 +2177,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
             sel(
               [[0, "Custom"], ...divs, ...arr(32, (i) => i + 1).filter((n) => !divs.some((a) => a[0] === n))],
               div,
-              "if(+this.value){D.metro=D.metro.map(s=>fit(s,+this.value));clickChange()}else clickSettings()",
+              "if(+this.value){reshapeClick(a=>a.map(s=>fit(s,+this.value)));clickChange()}else clickSettings()",
             ) +
               sel(["Wood", "Tick", "Bell"], D.sound, "D.sound=this.value;save()") +
               row(
@@ -2137,15 +2187,15 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
               btn("sliders-horizontal", "", "clickSettings()", "tiny", "Customize beats"),
             "section wrap",
           ) +
-          `<div class="cells section" style="opacity:${D.enabled ? 1 : 0.45}">${map(D.metro, (s, i) => `<div class="beat">${map([...s], (v, j) => `<div class="step"><small>${sub(j, s.length, i % P.b)}</small><button id="c${i}-${j}" title="${levels[v].name}" class="s${v}" onclick="flipClick(${i},${j},this)">${marksFor(v)}</button></div>`)}</div>`)}</div>` +
+          `<div id="voices" class="row wrap section" role="group" aria-label="Metronome instrument">${voiceButtons()}</div><div class="cells section" style="opacity:${D.enabled ? 1 : 0.45}">${map(D.metro, (s, i) => `<div class="beat">${map([...s], (v, j) => `<div class="step"><small>${sub(j, s.length, i % P.b)}</small><button id="c${i}-${j}" title="${stepTitle(i,j)}" class="s${voiceBeat(voice,i)[j]}" onclick="flipClick(${i},${j},this)">${stepMarks(i,j)}</button></div>`)}</div>`)}</div>` +
           row(
             `<div id="palette" class="row wrap">${map([-1,...order], v =>
-                `<button data-level="${v}" class="ghost ${brush === v ? 'on' : ''}" aria-pressed="${brush === v}" onclick="chooseLevel(${v})">${v === -1 ? 'Cycle' : levels[v].name}</button>`
+                `<button data-level="${v}" class="ghost ${brush === v ? 'on' : ''}" aria-pressed="${brush === v}" onclick="chooseLevel(${v})">${v === -1 ? 'Cycle' : levelName(v)}</button>`
               )}</div>`,
             "foot",
           ) +
           row(
-            "<small>Cycle or pick a level, then tap cells</small>" +
+            "<small>Pick an instrument and a level, then tap cells. Dots show the other instruments.</small>" +
               row(
                 map(["Beats", "Offbeats", "All", "Clear"], (s, i) =>
                   btn("", s, "fillClick(" + i + ")", "ghost link"),
@@ -2156,18 +2206,19 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         syncFeel();
       }
       function fillClick(k) {
-        D.metro = D.metro.map((s, i) =>
-          arr(k === 1 && s.length === 1 ? 2 : s.length, (j) =>
+        if (k === 1 && D.metro.some(s => s.length === 1)) reshapeClick(a => a.map(s => s.length === 1 ? fit(s,2) : s));
+        setVoiceBeats(D.metro.map((s, i) =>
+          arr(s.length, (j) =>
             k === 3 ? 0 : k === 1 ? +(j > 0) : j === 0 ? (i % P.b ? 1 : 2) : +(k === 2),
           ).join(""),
-        );
+        ));
         clickChange();
       }
       function storeClick() {
         let name = $("clickname").value.trim();
         if (!name) return $("clickname").focus();
         D.clicks = [
-          { name, metro: copy(D.metro), ms: D.ms, sound: D.sound },
+          { name, metro: copy(D.metro), kit: copy(D.kit), ms: D.ms, sound: D.sound },
           ...D.clicks.filter((c) => c.name !== name),
         ];
         save();
@@ -2176,6 +2227,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       function recallClick(i) {
         let c = D.clicks[i];
         D.metro = copy(c.metro);
+        D.kit = copy(c.kit || {});
         D.ms = c.ms;
         D.sound = c.sound;
         clickChange();
@@ -2184,13 +2236,13 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       function clickSettings() {
         dialog(
           "Custom click cycle",
-          `<p>Set the number of beats in the repeating click and choose subdivisions for each beat. The score stays unchanged.</p><label>Cycle length in beats<input type="number" value="${D.metro.length}" onchange="let old=D.metro;D.metro=arr(num(this.value,1,128),i=>old[i%old.length]);clickChange();clickSettings()"></label><div class="row wrap">${map(
+          `<p>Set the number of beats in the repeating click and choose subdivisions for each beat. The score stays unchanged.</p><label>Cycle length in beats<input type="number" value="${D.metro.length}" onchange="const n=num(this.value,1,128);reshapeClick(a=>arr(n,i=>a[i%a.length]));clickChange();clickSettings()"></label><div class="row wrap">${map(
             D.metro,
             (s, i) =>
               `<label style="min-width:68px">Beat ${i + 1}${sel(
                 arr(64, (j) => j + 1),
                 s.length,
-                "D.metro[" + i + "]=fit(D.metro[" + i + "],+this.value);clickChange()",
+                "reshapeClick(a=>a.map((s,i)=>i===" + i + "?fit(s,+this.value):s));clickChange()",
               )}</label>`,
           )}</div><h3>Saved click patterns</h3><div class="row"><input class="grow" id="clickname" maxlength="40" placeholder="Name this click pattern">${btn("save", "Save", "storeClick()")}</div>${map(D.clicks, (c, i) => row(btn("", esc(c.name), "recallClick(" + i + ")", "grow") + btn("trash-2", "", "D.clicks.splice(" + i + ",1);save();clickSettings()", "tiny ghost", "Remove click")))}` +
             btn("check", "Done", "closeDialog()", "primary"),
@@ -2282,6 +2334,44 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       // attack as tone(), so choosing another sound never moves a note.
       const handSounds = ["Classic","Piano","Marimba","Drum","Hi-hat"];
       let noise;
+      function strike(t, g, d, source, node, output) {
+        const a=ctx.createGain();
+        a.gain.setValueAtTime(.0001,t);
+        a.gain.exponentialRampToValueAtTime(g,t+.0015);
+        a.gain.exponentialRampToValueAtTime(.0001,t+d);
+        node.connect(a);a.connect(output);
+        source.start(t);source.stop(t+d+.005);
+      }
+      function sweep(t, from, to, glide, g, d, output) {
+        const o=ctx.createOscillator();
+        o.frequency.setValueAtTime(from,t);
+        o.frequency.exponentialRampToValueAtTime(to,t+glide);
+        strike(t,g,d,o,o,output);
+      }
+      function hiss(t, cutoff, g, d, output) {
+        if (noise?.sampleRate!==ctx.sampleRate) {
+          noise=ctx.createBuffer(1,ctx.sampleRate*.5,ctx.sampleRate);
+          const x=noise.getChannelData(0);
+          for (let i=0;i<x.length;i++) x[i]=Math.random()*2-1;
+        }
+        const o=ctx.createBufferSource(), filter=ctx.createBiquadFilter();
+        o.buffer=noise;
+        filter.type="highpass";filter.frequency.value=cutoff;
+        o.connect(filter);
+        strike(t,g,d,o,filter,output);
+      }
+      function drumTone(t, name, g, output=master) {
+        if (g<=0) return;
+        if (name==="Kick") sweep(t,420,52,.04,g*1.7,.26,output);
+        else if (name==="Snare") {
+          hiss(t,1800,g*.9,.15,output);
+          sweep(t,330,185,.03,g*.7,.1,output);
+        } else if (name==="Hi-hat") hiss(t,7500,g,.055,output);
+        else if (name==="Ride") {
+          hiss(t,6500,g*.45,.28,output);
+          for (const f of [2960,4230,5470]) tone(t,f,g*.2,.38,"sine",output);
+        } else tone(t,1680,g*1.1,.035,"triangle",output);
+      }
       function handTone(t, h, accent, name=D.handSound[h], output=master) {
         const right=h==="r", f=right?659:330, g=accent?.48:.31, long=accent?1.35:1;
         if (name==="Piano") {
@@ -2290,31 +2380,9 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         } else if (name==="Marimba") {
           tone(t,f,g*.85,.26*long,"sine",output);
           tone(t,f*3.93,g*.3,.05,"sine",output);
-        } else if (name==="Drum" || name==="Hi-hat") {
-          const drum=name==="Drum", d=(drum?.17:.07)*long, a=ctx.createGain();
-          a.gain.setValueAtTime(.0001,t);
-          a.gain.exponentialRampToValueAtTime(g*1.15,t+.0015);
-          a.gain.exponentialRampToValueAtTime(.0001,t+d);
-          a.connect(output);
-          let o;
-          if (drum) {
-            o=ctx.createOscillator();
-            o.frequency.setValueAtTime(right?620:400,t);
-            o.frequency.exponentialRampToValueAtTime(right?210:120,t+.045);
-            o.connect(a);
-          } else {
-            if (noise?.sampleRate!==ctx.sampleRate) {
-              noise=ctx.createBuffer(1,ctx.sampleRate*.12,ctx.sampleRate);
-              const x=noise.getChannelData(0);
-              for (let i=0;i<x.length;i++) x[i]=Math.random()*2-1;
-            }
-            o=ctx.createBufferSource();o.buffer=noise;
-            const filter=ctx.createBiquadFilter();
-            filter.type="highpass";filter.frequency.value=right?7500:3500;
-            o.connect(filter);filter.connect(a);
-          }
-          o.start(t);o.stop(t+d+.005);
-        } else tone(t,f,g,accent?.22:.16,"triangle",output);
+        } else if (name==="Drum") sweep(t,right?620:400,right?210:120,.045,g*1.15,.17*long,output);
+        else if (name==="Hi-hat") hiss(t,right?7500:3500,g*1.15,.07*long,output);
+        else tone(t,f,g,accent?.22:.16,"triangle",output);
       }
       const handSoundPicker = (h) =>
         `<label class="repeatLead" title="Pattern sound in Practice and Listen">${h==="r"?"RH":"LH"} sound<select class="handSound" onchange="setHandSound('${h}',this.value);this.blur()">${map(handSounds,n=>`<option ${n===D.handSound[h]?"selected":""}>${n}</option>`)}</select></label>`;
@@ -2495,6 +2563,7 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
       function replayNote(r,n,t) {
         const out=r.outputs[n.track];
         if (n.track==="guide") return tone(t,n.h==="r"?1320:660,n.accent ? .29 : .15,.07,"sine",out);
+        if (n.drum) return drumTone(t,n.drum,n.g,out);
         if (n.track==="click") return tone(t,n.f,n.g,n.d,n.type,out);
         const hz=440*2**((n.pitch-69)/12), len=n.d/r.speed;
         for (const [mult,level] of [[1,.21],[2,.07],[3,.028]]) {
@@ -2721,7 +2790,8 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           limit = R.limit;
         for (let b = Math.max(-R.leadBeats, Math.floor(pos - 0.1)); b <= horizon && b < limit; b++) {
           const counting = b < 0 || b % R.cycle >= N;
-          let s = counting ? "2" : D.metro[clickIndex(R, b)];
+          const beat = clickIndex(R, b);
+          let s = counting ? "2" : D.metro[beat];
           for (let i = 0; i < s.length; i++) {
             let a = b + warp(i, s.length, clickSwing(R.feel,sectionAt(R,"beat",b).bpm)),
               key = b + "-" + i + "-" + s.length;
@@ -2741,6 +2811,12 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
                 g=D.vol*.003*levels[s[i]].gain, d=wood?.052:bell?.19:.029, type=wood?"triangle":"sine";
               tone(clickTime,f,g,d,type);
               if(g>0) R.take?.clicks.push({t:clickTime-R.t,f,g,d,type});
+            }
+            if (!counting && D.enabled) for (const drum in drums) {
+              const level=+D.kit[drum]?.[beat]?.[i], g=level?D.vol*.003*levels[level].gain:0;
+              if (g<=0) continue;
+              drumTone(clickTime,drum,g);
+              R.take?.clicks.push({t:clickTime-R.t,drum,g});
             }
           }
         }
@@ -3079,7 +3155,10 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         P = D.p = copy(p);
         practicePart = "rl";
         if(P.feel?.alternate && placing(P.feel))D.loop=true;
-        if (old !== P.b) D.metro = arr(P.b, (i) => (i ? "10" : "20"));
+        if (old !== P.b) {
+          D.metro = arr(P.b, (i) => (i ? "10" : "20"));
+          D.kit = {};
+        }
         bar = P.region?Math.floor(P.region.start/P.b):0;
         last = null;
         page = 0;

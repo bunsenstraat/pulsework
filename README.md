@@ -122,7 +122,9 @@ Replay stores the latest 30 performances in this browser using IndexedDB. Choose
 
 ## Click practice
 
-Use **Cycle** to step through Off, Ghost, Soft, Click, Accent and Strong. Or choose a level and tap several cells to apply it directly. The five audible levels differ in both pitch and volume. Try **Offbeats** with eighths or silence individual beats while the score continues. The sliders button opens the custom cycle editor. Save named click patterns here. A cycle can span 1–128 beats with 1–64 slots per beat. An odd-length cycle against 4/4 shifts the click across the bar line.
+The metronome is also a small drum machine. Pick **Click**, **Kick**, **Snare**, **Hi-hat**, **Ride** or **Rim**, then tap the steps where it should play. Every instrument has its own row, so several can sound on the same step. Dots on a step show the other instruments there. The drums are synthesized and use the same schedule as the click, so they follow its swing exactly. The volume and on/off switch control all of them.
+
+Use **Cycle** to step through Off, Ghost, Soft, Click, Accent and Strong. On a drum, the first tap gives a normal hit. Or choose a level and tap several cells to apply it directly. The five audible levels differ in both pitch and volume. Try **Offbeats** with eighths or silence individual beats while the score continues. The sliders button opens the custom cycle editor. Save named click patterns here, drums included. A cycle can span 1–128 beats with 1–64 slots per beat. An odd-length cycle against 4/4 shifts the click across the bar line.
 
 The score and click have independent swing controls. At 50% the midpoint is straight. At 67% it falls around two thirds of the way through the beat. Even subdivisions stretch proportionally on each side of the midpoint. Odd divisions stay even. For swung jazz practice set click swing to match the score if subdividing.
 
