@@ -1061,6 +1061,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         repeatLead: false,
         playhead: true,
         handSound: {r:"Classic", l:"Classic"},
+        keySound: false,
         kit: {},
         ownBeat: null,
         arm: false,
@@ -1180,7 +1181,7 @@ ${btn("play", "Start", "start('practice')", "primary").replace("<button", '<butt
             D.lead,
             "D.lead=+this.value;save();leadControls()",
             "leadLength",
-          )}</div><div class="loopPair">${btn("repeat", "Loop", "setLoop();this.classList.toggle('on',D.loop);save()", D.loop ? "on" : "")}${regionButton()}</div><label class="repeatLead" title="Play the selected lead-in before each loop"><input type="checkbox" id="repeatLead" ${D.repeatLead ? "checked" : ""} onchange="D.repeatLead=this.checked;save()">Repeat lead-in</label><label class="repeatLead" title="Show a line that moves along the notes while playing"><input type="checkbox" id="playhead" ${D.playhead ? "checked" : ""} onchange="D.playhead=this.checked;save();this.blur()">Moving line</label>${map(["r","l"].filter(h=>P.hands.includes(h)),handSoundPicker)}</div></section>
+          )}</div><div class="loopPair">${btn("repeat", "Loop", "setLoop();this.classList.toggle('on',D.loop);save()", D.loop ? "on" : "")}${regionButton()}</div><label class="repeatLead" title="Play the selected lead-in before each loop"><input type="checkbox" id="repeatLead" ${D.repeatLead ? "checked" : ""} onchange="D.repeatLead=this.checked;save()">Repeat lead-in</label><label class="repeatLead" title="Show a line that moves along the notes while playing"><input type="checkbox" id="playhead" ${D.playhead ? "checked" : ""} onchange="D.playhead=this.checked;save();this.blur()">Moving line</label>${map(["r","l"].filter(h=>P.hands.includes(h)),handSoundPicker)}<label class="repeatLead" title="Hear a sound when you tap F or J"><input type="checkbox" id="keySound" ${D.keySound ? "checked" : ""} onchange="setKeySound(this.checked);this.blur()">F/J sound</label></div></section>
 <div class="below"><section class="card pad" id="metro"></section><section class="card pad"><div class="row space wrap"><h2 class="row">${I("activity")} Timing feedback</h2><div class="row">
 <div id="viewModes" role="group" aria-label="Timing display">
 <button class="ghost" id="combinedView" onclick="setFeedbackView(false)">Combined</button>
@@ -2410,7 +2411,27 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
         else tone(t,f,g,accent?.22:.16,"triangle",output);
       }
       const handSoundPicker = (h) =>
-        `<label class="repeatLead" title="Pattern sound in Practice and Listen">${h==="r"?"RH":"LH"} sound<select class="handSound" onchange="setHandSound('${h}',this.value);this.blur()">${map(handSounds,n=>`<option ${n===D.handSound[h]?"selected":""}>${n}</option>`)}</select></label>`;
+        `<label class="repeatLead" title="Sound of the pattern in Practice and Listen, and of F/J taps">${h==="r"?"RH":"LH"} sound<select class="handSound" onchange="setHandSound('${h}',this.value);this.blur()">${map(handSounds,n=>`<option ${n===D.handSound[h]?"selected":""}>${n}</option>`)}</select></label>`;
+      // Tap sounds play as soon as the browser allows. Scoring uses the key's own timestamp,
+      // so the output delay of this sound never reaches the results.
+      async function tapSound(h) {
+        if (!D.keySound) return;
+        if (P.hands !== "rl") h = P.hands;
+        if (run && !run.parts.includes(h)) return;
+        ctx ??= new AudioContext({latencyHint:"interactive"});
+        if (ctx.state !== "running") await ctx.resume();
+        handTone(ctx.currentTime,h,false,D.handSound[h],run ? master : ctx.destination);
+      }
+      async function setKeySound(on) {
+        D.keySound = on;
+        save();
+        if (!on) return;
+        await tapSound("r");
+        setTimeout(() => {
+          const ms = Math.round(((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000);
+          say("Tap sounds are heard " + (ms ? "about " + ms + " ms" : "slightly") + " after the key. Scoring uses the key press.");
+        }, 300);
+      }
       async function setHandSound(h, name) {
         D.handSound={...D.handSound,[h]:name};
         save();
@@ -3163,7 +3184,11 @@ ${btn("chart-no-axes-column", "History", "nav(2)", "ghost link")}</div></div><di
           if (run) stop();
           else start("practice");
         }
-        if (["KeyF", "KeyJ"].includes(e.code)) hit(e.code === "KeyF" ? "l" : "r", e.timeStamp);
+        if (["KeyF", "KeyJ"].includes(e.code)) {
+          const h = e.code === "KeyF" ? "l" : "r";
+          hit(h, e.timeStamp);
+          tapSound(h);
+        }
       };
       window.onresize = () => {
         if (!page) score();

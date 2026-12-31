@@ -14,6 +14,8 @@ For a break between passes, select a lead-in length, enable **Loop** and check *
 
 Choose **RH sound** and **LH sound** below the transport to give each hand its own voice in Practice and Listen: Classic, Piano, Marimba, Drum or Hi-hat. All of them are synthesized and start at the same instant, so the choice never affects timing or scoring.
 
+Check **F/J sound** to hear your taps when playing on the computer keyboard. F uses the left-hand sound and J the right-hand sound. Unlike the pattern and metronome, a tap cannot be scheduled ahead, so you hear it slightly after you press the key. The app shows an estimate when you turn it on. Scoring uses the key press itself. Listen to the click for timing, not to the tap sound, and avoid Bluetooth audio. Notes from a MIDI piano never trigger this sound.
+
 Uncheck **Moving line** to hide the line that follows the notes, so you rely on your ears instead. It can be switched while playing. The metronome steps and note results stay visible.
 
 ## Building speed
