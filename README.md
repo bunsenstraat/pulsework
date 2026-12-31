@@ -12,6 +12,8 @@
 
 For a break between passes, select a lead-in length, enable **Loop** and check **Repeat lead-in** before starting. Start, Practice and Listen will repeat the same count-in between passes. Each reset shows the bar and beat, then restarts the custom click at its first step. There are no targets during the reset. Early and late hits can still match a target within 150 ms of the boundary. Leave the checkbox off for continuous looping.
 
+Choose **RH sound** and **LH sound** below the transport to give each hand its own voice in Practice and Listen: Classic, Piano, Marimba, Drum or Hi-hat. All of them are synthesized and start at the same instant, so the choice never affects timing or scoring.
+
 Uncheck **Moving line** to hide the line that follows the notes, so you rely on your ears instead. It can be switched while playing. The metronome steps and note results stay visible.
 
 ## Building speed
